@@ -1,45 +1,128 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --canvas-bg: #F6F3EC;
+    --card-bg: #FDFBF7;
+    --card-border: #E8E1D3;
+    --forest: #17342A;
+    --forest-soft: #244B3D;
+    --sage: #2E6B55;
+    --terracotta: #D4663A;
+    --amber-warm: #C58A2B;
+    --ink: #1D241F;
+    --ink-muted: #6E6C64;
+  }
+
   body {
-    font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--canvas-bg);
     background-image:
-      radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.07) 0px, transparent 50%);
+      radial-gradient(ellipse 75% 55% at 8% -5%, rgba(167, 204, 183, 0.28) 0%, transparent 62%),
+      radial-gradient(ellipse 65% 50% at 96% 4%, rgba(235, 191, 148, 0.26) 0%, transparent 58%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(195, 214, 200, 0.18) 0%, transparent 65%);
     background-attachment: fixed;
+    color: var(--ink);
     min-height: 100vh;
   }
 }
 
-/* 安全的 Markdown 渲染排版样式 */
+/* 杂志风衬线大标题与数字字体 */
+.font-editorial {
+  font-family: 'Fraunces', 'Noto Serif SC', Georgia, serif;
+  font-feature-settings: "tnum" on, "lnum" on;
+}
+
+/* 精致的暖白便当盒卡片 */
+.bento-card {
+  background-color: rgba(253, 251, 247, 0.92);
+  border: 1px solid #E8E1D3;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 10px 30px -14px rgba(24, 52, 42, 0.08);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease;
+}
+
+.bento-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #DCD3C2;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 18px 36px -16px rgba(24, 52, 42, 0.13);
+}
+
+/* 标志性深森林墨绿 Hero 便当卡 */
+.bento-forest {
+  background: linear-gradient(145deg, #163228 0%, #1C3E32 52%, #244C3E 100%);
+  border: 1px solid rgba(188, 224, 202, 0.16);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 20px 44px -18px rgba(17, 42, 33, 0.42);
+}
+
+/* 杂志微眉标 */
+.editorial-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* 柔和入场动效 */
+@keyframes editorialFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-editorial-in {
+  animation: editorialFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 暖调杂志风 Markdown 排版 */
 .markdown-body {
   font-size: 0.95rem;
-  line-height: 1.75;
-  color: #334155;
+  line-height: 1.82;
+  color: #353B36;
 }
 
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4 {
-  color: #0f172a;
+  font-family: 'Fraunces', 'Noto Serif SC', Georgia, serif;
+  color: #17342A;
   font-weight: 700;
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
+  margin-top: 1.4rem;
+  margin-bottom: 0.55rem;
   line-height: 1.35;
 }
 
-.markdown-body h1 { font-size: 1.25rem; }
-.markdown-body h2 { font-size: 1.125rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
-.markdown-body h3 { font-size: 1rem; color: #047857; }
+.markdown-body h1 { font-size: 1.35rem; }
+.markdown-body h2 {
+  font-size: 1.15rem;
+  border-bottom: 1px solid #EAE3D5;
+  padding-bottom: 0.35rem;
+}
+.markdown-body h3 {
+  font-size: 1.02rem;
+  color: #2E6B55;
+}
 
 .markdown-body p {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.8rem;
 }
 
 .markdown-body ul,
 .markdown-body ol {
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.95rem;
   padding-left: 1.35rem;
 }
 
@@ -47,43 +130,50 @@
 .markdown-body ol { list-style-type: decimal; }
 
 .markdown-body li {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.35rem;
+}
+
+.markdown-body li::marker {
+  color: #D4663A;
 }
 
 .markdown-body strong {
-  color: #0f172a;
-  font-weight: 600;
+  color: #17342A;
+  font-weight: 700;
 }
 
 .markdown-body blockquote {
-  border-left: 3px solid #10b981;
-  background-color: #ecfdf5;
-  padding: 0.5rem 0.85rem;
-  border-radius: 0 0.5rem 0.5rem 0;
-  margin: 0.75rem 0;
-  color: #065f46;
+  border-left: 3px solid #D4663A;
+  background-color: #FAF3E8;
+  padding: 0.65rem 1rem;
+  border-radius: 0 0.85rem 0.85rem 0;
+  margin: 0.85rem 0;
+  color: #5E3A24;
 }
 
 .markdown-body table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0.85rem 0;
+  margin: 1rem 0;
   font-size: 0.875rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
 }
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid #e2e8f0;
-  padding: 0.5rem 0.75rem;
+  border: 1px solid #EAE3D5;
+  padding: 0.55rem 0.8rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background-color: #f8fafc;
-  font-weight: 600;
+  background-color: #F4EFE4;
+  color: #17342A;
+  font-weight: 700;
 }
 
-/* 自定义轻量滚动条 */
+/* 优雅细滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -94,10 +184,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #D5CDBA;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #B9AE97;
 }

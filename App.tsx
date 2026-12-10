@@ -32,6 +32,7 @@ import {
   KeyRound,
   AlertCircle,
   ExternalLink,
+  ArrowRight,
 } from 'lucide-react';
 
 type ActiveTab = 'dashboard' | 'food' | 'advisor' | 'profiles';
@@ -172,50 +173,54 @@ function AppContent() {
   ];
 
   const renderEmptyProfileCta = () => (
-    <div className="bg-white rounded-3xl p-10 text-center shadow-xs border border-slate-100 max-w-xl mx-auto my-8">
-      <div className="h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-        <Leaf className="h-8 w-8" />
+    <div className="bento-card rounded-[32px] p-10 sm:p-14 text-center max-w-xl mx-auto my-10 animate-editorial-in">
+      <div className="h-16 w-16 rounded-2xl bg-[#17342A] text-[#E9F3EC] flex items-center justify-center mx-auto mb-5 shadow-md shadow-[#17342A]/20">
+        <Leaf className="h-7 w-7" />
       </div>
-      <h2 className="text-2xl font-extrabold text-slate-900">{translations.noProfileSelected}</h2>
-      <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+      <p className="editorial-eyebrow text-[#D4663A] mb-2">WELCOME TO NUTRIPULSE</p>
+      <h2 className="font-editorial text-3xl font-bold text-[#17342A]">
+        {translations.noProfileSelected}
+      </h2>
+      <p className="text-sm text-[#6E6C64] mt-3 leading-relaxed max-w-md mx-auto">
         {translations.noProfileHeroDesc}
       </p>
       <button
         type="button"
         onClick={() => setActiveTab('profiles')}
-        className="mt-6 px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
+        className="mt-7 inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#17342A] text-[#F9F6EE] font-semibold text-sm hover:bg-[#234B3D] shadow-md shadow-[#17342A]/20 transition cursor-pointer"
       >
         {translations.createFirstProfile}
+        <ArrowRight className="h-4 w-4" />
       </button>
     </div>
   );
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/70">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Brand */}
+      {/* Editorial Top Header */}
+      <header className="sticky top-0 z-30 bg-[#F6F3EC]/80 backdrop-blur-xl border-b border-[#E8E1D3]/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-3">
+          {/* Brand Mark */}
           <button
             type="button"
             onClick={() => setActiveTab(activeProfile ? 'dashboard' : 'profiles')}
-            className="flex items-center gap-2.5 cursor-pointer shrink-0"
+            className="flex items-center gap-3 cursor-pointer shrink-0 group"
           >
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20">
+            <div className="h-10 w-10 rounded-2xl bg-[#17342A] text-[#E9F3EC] flex items-center justify-center shadow-sm shadow-[#17342A]/20 group-hover:scale-105 transition">
               <Leaf className="h-5 w-5" />
             </div>
             <div className="text-left">
-              <span className="block text-base font-extrabold text-slate-900 leading-none">
+              <span className="block font-editorial text-lg font-bold text-[#17342A] leading-none tracking-tight">
                 {translations.appName}
               </span>
-              <span className="hidden sm:block text-[11px] text-slate-400 font-medium mt-0.5">
+              <span className="hidden sm:block text-[11px] text-[#7A776E] font-medium mt-1">
                 {translations.appTagline}
               </span>
             </div>
           </button>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-2xl">
+          {/* Desktop Floating Pill Navigation */}
+          <nav className="hidden md:flex items-center gap-1 bg-[#EDE8DC]/85 border border-[#E2DACA] p-1.5 rounded-full">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -224,10 +229,10 @@ function AppContent() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition cursor-pointer ${
                     isActive
-                      ? 'bg-white text-emerald-700 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#17342A] text-[#F9F6EE] shadow-sm'
+                      : 'text-[#595B55] hover:text-[#17342A]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -237,15 +242,14 @@ function AppContent() {
             })}
           </nav>
 
-          {/* Right Controls */}
+          {/* Right Utility Controls */}
           <div className="flex items-center gap-2">
-            {/* Quick Profile Switcher */}
             {profiles.length > 1 && (
               <select
                 value={activeProfileId || ''}
                 onChange={(e) => setActiveProfileId(e.target.value)}
                 aria-label={translations.navProfiles}
-                className="hidden sm:block max-w-[130px] truncate px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold border border-transparent hover:border-slate-200 outline-none cursor-pointer"
+                className="hidden sm:block max-w-[132px] truncate px-3.5 py-2 rounded-full bg-[#FDFBF7] text-[#17342A] text-xs font-semibold border border-[#E2DACA] hover:border-[#C9BEA8] outline-none cursor-pointer transition"
               >
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -255,14 +259,13 @@ function AppContent() {
               </select>
             )}
 
-            {/* API Key Status Button */}
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
                 apiKeyStatus.source !== 'none'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                  ? 'bg-[#E8F2EC] text-[#1D5441] border-[#CBE0D4] hover:bg-[#DCECE2]'
+                  : 'bg-[#FBF0E6] text-[#B4532A] border-[#EED5C1] hover:bg-[#F7E5D5]'
               }`}
             >
               <KeyRound className="h-3.5 w-3.5" />
@@ -273,21 +276,19 @@ function AppContent() {
               </span>
             </button>
 
-            {/* Language Toggle */}
             <button
               type="button"
               onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold transition cursor-pointer"
+              className="px-3.5 py-2 rounded-full bg-[#FDFBF7] border border-[#E2DACA] hover:border-[#C9BEA8] text-[#17342A] text-xs font-bold transition cursor-pointer"
               aria-label="Toggle language"
             >
               {translations.languageSwitch}
             </button>
 
-            {/* Settings Button */}
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+              className="p-2.5 rounded-full bg-[#FDFBF7] border border-[#E2DACA] text-[#595B55] hover:text-[#17342A] hover:border-[#C9BEA8] transition cursor-pointer"
               aria-label={translations.settingsTitle}
             >
               <Settings className="h-4 w-4" />
@@ -296,95 +297,96 @@ function AppContent() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-5">
-        {/* Missing API Key Soft Banner (only shown on AI views when missing) */}
+      {/* Main Content Workspace */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 pb-28 md:pb-12 space-y-6">
         {apiKeyStatus.source === 'none' && (activeTab === 'food' || activeTab === 'advisor') && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/90 text-amber-900 text-xs">
-            <div className="flex items-start sm:items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
-              <span>{translations.missingApiKeyBanner}</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#FBF2E7] border border-[#EBD4BC] text-[#7A3E1E] text-xs animate-editorial-in">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 text-[#D4663A] shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-relaxed">{translations.missingApiKeyBanner}</span>
             </div>
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white font-semibold hover:bg-amber-700 transition cursor-pointer self-start sm:self-auto shrink-0"
+              className="px-4 py-1.5 rounded-full bg-[#D4663A] text-white font-semibold hover:bg-[#BC552C] transition cursor-pointer self-start sm:self-auto shrink-0"
             >
               {translations.openApiSettings}
             </button>
           </div>
         )}
 
-        {activeTab === 'dashboard' &&
-          (activeProfile ? (
-            <CalorieResultDisplay
-              profile={activeProfile}
-              selectedDate={selectedDate}
-              onChangeDate={setSelectedDate}
-              foodLogs={foodLogs}
-              onDeleteLog={handleDeleteFoodLog}
-              onNavigateToLog={() => setActiveTab('food')}
-              onNavigateToAdvisor={() => setActiveTab('advisor')}
-            />
-          ) : (
-            renderEmptyProfileCta()
-          ))}
+        <div key={activeTab} className="animate-editorial-in">
+          {activeTab === 'dashboard' &&
+            (activeProfile ? (
+              <CalorieResultDisplay
+                profile={activeProfile}
+                selectedDate={selectedDate}
+                onChangeDate={setSelectedDate}
+                foodLogs={foodLogs}
+                onDeleteLog={handleDeleteFoodLog}
+                onNavigateToLog={() => setActiveTab('food')}
+                onNavigateToAdvisor={() => setActiveTab('advisor')}
+              />
+            ) : (
+              renderEmptyProfileCta()
+            ))}
 
-        {activeTab === 'food' &&
-          (activeProfile ? (
-            <FoodImageAnalyzer
-              activeProfileId={activeProfile.id}
-              selectedDate={selectedDate}
-              onAddFoodLog={handleAddFoodLog}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-            />
-          ) : (
-            renderEmptyProfileCta()
-          ))}
+          {activeTab === 'food' &&
+            (activeProfile ? (
+              <FoodImageAnalyzer
+                activeProfileId={activeProfile.id}
+                selectedDate={selectedDate}
+                onAddFoodLog={handleAddFoodLog}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+              />
+            ) : (
+              renderEmptyProfileCta()
+            ))}
 
-        {activeTab === 'advisor' &&
-          (activeProfile ? (
-            <NutritionAdvisor
-              profile={activeProfile}
-              todaySummary={todaySummary}
-              history={adviceHistory}
-              onSaveAdvice={handleSaveAdvice}
-              onDeleteAdvice={handleDeleteAdvice}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-            />
-          ) : (
-            renderEmptyProfileCta()
-          ))}
+          {activeTab === 'advisor' &&
+            (activeProfile ? (
+              <NutritionAdvisor
+                profile={activeProfile}
+                todaySummary={todaySummary}
+                history={adviceHistory}
+                onSaveAdvice={handleSaveAdvice}
+                onDeleteAdvice={handleDeleteAdvice}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+              />
+            ) : (
+              renderEmptyProfileCta()
+            ))}
 
-        {activeTab === 'profiles' && (
-          <ProfileManager
-            profiles={profiles}
-            activeProfile={activeProfile}
-            onSelectProfile={(id) => {
-              setActiveProfileId(id);
-              setActiveTab('dashboard');
-            }}
-            onSaveProfile={handleSaveProfile}
-            onDeleteProfile={handleDeleteProfile}
-          />
-        )}
+          {activeTab === 'profiles' && (
+            <ProfileManager
+              profiles={profiles}
+              activeProfile={activeProfile}
+              onSelectProfile={(id) => {
+                setActiveProfileId(id);
+                setActiveTab('dashboard');
+              }}
+              onSaveProfile={handleSaveProfile}
+              onDeleteProfile={handleDeleteProfile}
+            />
+          )}
+        </div>
       </main>
 
-      {/* Footer */}
-      <footer className="hidden md:block border-t border-slate-200/60 py-5 text-center text-xs text-slate-400">
+      {/* Subtle Editorial Footer */}
+      <footer className="hidden md:block border-t border-[#E8E1D3]/70 py-5 text-center text-xs text-[#8C887E]">
         <a
           href="https://ai.google.dev/gemini-api/docs/billing"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 hover:text-emerald-600 transition"
+          className="inline-flex items-center gap-1 hover:text-[#17342A] transition"
         >
           {translations.apiBillingLink}
           <ExternalLink className="h-3 w-3" />
         </a>
       </footer>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
+      {/* Mobile Floating Dock Navigation */}
+      <nav className="md:hidden fixed bottom-3 inset-x-3 z-30 bg-[#17342A]/95 backdrop-blur-lg border border-white/10 rounded-full px-2 py-1.5 shadow-xl shadow-[#17342A]/25 flex items-center justify-around">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -393,11 +395,11 @@ function AppContent() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
-                isActive ? 'text-emerald-600 bg-emerald-50/70' : 'text-slate-500'
+              className={`flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                isActive ? 'bg-[#F6F3EC] text-[#17342A]' : 'text-[#BDD0C5]'
               }`}
             >
-              <Icon className="h-5 w-5" />
+              <Icon className="h-4 w-4" />
               <span>{item.label}</span>
             </button>
           );

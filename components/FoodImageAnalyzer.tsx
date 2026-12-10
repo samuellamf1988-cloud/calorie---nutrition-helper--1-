@@ -37,6 +37,8 @@ const getDefaultMealByHour = (): MealType => {
   return MealType.SNACK;
 };
 
+const MULTIPLIERS = [0.5, 0.75, 1, 1.5, 2];
+
 const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
   activeProfileId,
   selectedDate,
@@ -79,7 +81,6 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     setLogDate(selectedDate);
   }, [selectedDate]);
 
-  // 彻底停止摄像头并释放资源
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -91,25 +92,28 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     setIsCameraOpen(false);
   }, []);
 
-  // 组件卸载时自动释放摄像头
   useEffect(() => {
-    return () => {
-      stopCamera();
-    };
+    return () => stopCamera();
   }, [stopCamera]);
 
-  // 当 isCameraOpen 变为 true 时，将流绑定到已挂载的 video 节点（修复原版无法渲染 video 的 Bug）
   useEffect(() => {
     if (isCameraOpen && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
-      videoRef.current.play().catch((err) => console.error('Video play failed:', err));
+      videoRef.current.play().catch(() => {});
     }
   }, [isCameraOpen]);
 
-  const showToast = useCallback((text: string) => {
-    setToastMsg(text);
-    window.setTimeout(() => setToastMsg(null), 3000);
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg(null), 2600);
   }, []);
+
+  const mealLabelMap: Record<MealType, string> = {
+    [MealType.BREAKFAST]: translations.mealBreakfast,
+    [MealType.LUNCH]: translations.mealLunch,
+    [MealType.DINNER]: translations.mealDinner,
+    [MealType.SNACK]: translations.mealSnack,
+  };
 
   const runAnalysis = useCallback(
     async (base64: string, mimeType: string) => {
@@ -137,9 +141,8 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     async (blob: Blob) => {
       stopCamera();
       setError(null);
-      setIsMissingKeyError(false);
       try {
-        const compressed = await compressImageFile(blob, 1280, 0.85);
+        const compressed = await compressImageFile(blob);
         setPreviewUrl(compressed.dataUrl);
         setCompressedData({ base64: compressed.base64, mimeType: compressed.mimeType });
         await runAnalysis(compressed.base64, compressed.mimeType);
@@ -147,10 +150,10 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [stopCamera, runAnalysis],
+    [runAnalysis, stopCamera],
   );
 
-  // 支持 Ctrl+V 粘贴图片快速识图
+  // 支持全局 Ctrl+V 粘贴图片
   useEffect(() => {
     if (mode !== 'ai') return;
     const handlePaste = (e: ClipboardEvent) => {
@@ -162,8 +165,8 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
           if (file) {
             e.preventDefault();
             processImageBlob(file);
-            break;
           }
+          break;
         }
       }
     };
@@ -171,27 +174,9 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     return () => window.removeEventListener('paste', handlePaste);
   }, [mode, processImageBlob]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      processImageBlob(file);
-    }
-    e.target.value = '';
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      processImageBlob(file);
-    }
-  };
-
   const handleOpenCamera = async () => {
-    stopCamera();
     setError(null);
-    setIsMissingKeyError(false);
+    stopCamera();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
@@ -199,8 +184,7 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
       });
       streamRef.current = stream;
       setIsCameraOpen(true);
-    } catch (err) {
-      console.error('Camera access error:', err);
+    } catch {
       setError(translations.cameraPermissionDenied);
     }
   };
@@ -216,26 +200,15 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(
       (blob) => {
-        if (blob) {
-          processImageBlob(blob);
-        }
+        if (blob) processImageBlob(blob);
       },
       'image/jpeg',
-      0.9,
+      0.88,
     );
   };
 
-  const mealLabelMap: Record<MealType, string> = {
-    [MealType.BREAKFAST]: translations.mealBreakfast,
-    [MealType.LUNCH]: translations.mealLunch,
-    [MealType.DINNER]: translations.mealDinner,
-    [MealType.SNACK]: translations.mealSnack,
-  };
-
   const handleLogAiResult = () => {
-    if (!activeProfileId || !analysisResult || !analysisResult.isFood || analysisResult.estimatedCalories === null) {
-      return;
-    }
+    if (!activeProfileId || !analysisResult || analysisResult.estimatedCalories === null) return;
     onAddFoodLog({
       profileId: activeProfileId,
       date: logDate,
@@ -243,16 +216,17 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
       name: analysisResult.foodName,
       calories: Math.round(analysisResult.estimatedCalories * portionMultiplier),
       macros: {
-        protein: Math.round(analysisResult.macros.protein * portionMultiplier * 10) / 10,
-        carbs: Math.round(analysisResult.macros.carbs * portionMultiplier * 10) / 10,
-        fat: Math.round(analysisResult.macros.fat * portionMultiplier * 10) / 10,
+        protein: Math.round(analysisResult.macros.protein * portionMultiplier),
+        carbs: Math.round(analysisResult.macros.carbs * portionMultiplier),
+        fat: Math.round(analysisResult.macros.fat * portionMultiplier),
       },
       portionDescription:
         portionMultiplier === 1
           ? analysisResult.portionDescription
-          : `${analysisResult.portionDescription} (${portionMultiplier}x)`,
+          : `${analysisResult.portionDescription} ×${portionMultiplier}`,
       healthScore: analysisResult.healthScore,
       source: 'ai',
+      imageThumbnail: previewUrl || undefined,
     });
     showToast(translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType]));
   };
@@ -260,17 +234,17 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeProfileId || !manualName.trim()) return;
-    const cal = Math.max(0, Math.round(Number(manualCalories) || 0));
+    const calories = Math.max(0, Math.round(Number(manualCalories) || 0));
     onAddFoodLog({
       profileId: activeProfileId,
       date: logDate,
       mealType,
       name: manualName.trim(),
-      calories: cal,
+      calories,
       macros: {
-        protein: Math.max(0, Number(manualProtein) || 0),
-        carbs: Math.max(0, Number(manualCarbs) || 0),
-        fat: Math.max(0, Number(manualFat) || 0),
+        protein: Math.max(0, Math.round(Number(manualProtein) || 0)),
+        carbs: Math.max(0, Math.round(Number(manualCarbs) || 0)),
+        fat: Math.max(0, Math.round(Number(manualFat) || 0)),
       },
       portionDescription: manualPortion.trim() || undefined,
       source: 'manual',
@@ -294,32 +268,39 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
       calories: preset.calories,
       macros: { ...preset.macros },
       portionDescription: language === 'zh' ? preset.portionZh : preset.portionEn,
-      source: 'manual',
+      source: 'preset',
     });
     showToast(translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType]));
   };
 
+  const adjustedCalories =
+    analysisResult?.estimatedCalories !== null && analysisResult?.estimatedCalories !== undefined
+      ? Math.round(analysisResult.estimatedCalories * portionMultiplier)
+      : null;
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header + Mode Switch Pill */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">{translations.foodAnalyzerTitle}</h2>
-          <p className="text-sm text-slate-500 mt-1">{translations.foodAnalyzerSubtitle}</p>
+          <p className="editorial-eyebrow text-[#8D897F] mb-1">MEAL CAPTURE & JOURNAL</p>
+          <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#17342A]">
+            {translations.foodAnalyzerTitle}
+          </h2>
+          <p className="text-sm text-[#6E6C64] mt-1">{translations.foodAnalyzerSubtitle}</p>
         </div>
 
-        {/* Mode Switch */}
-        <div className="inline-flex bg-white p-1 rounded-2xl border border-slate-200 shadow-xs self-start sm:self-auto">
+        <div className="inline-flex bg-[#EDE8DC] border border-[#E2DACA] p-1 rounded-full self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setMode('ai')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
               mode === 'ai'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
+                : 'text-[#595B55] hover:text-[#17342A]'
             }`}
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
             {translations.tabAiScan}
           </button>
           <button
@@ -328,55 +309,51 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
               stopCamera();
               setMode('manual');
             }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
               mode === 'manual'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
+                : 'text-[#595B55] hover:text-[#17342A]'
             }`}
           >
-            <UtensilsCrossed className="h-4 w-4" />
+            <UtensilsCrossed className="h-3.5 w-3.5" />
             {translations.tabManualEntry}
           </button>
         </div>
       </div>
 
       {/* Shared Meal & Date Selector Strip */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-slate-500">{translations.selectMealType}:</span>
-          {Object.values(MealType).map((type) => (
+      <div className="bento-card rounded-[24px] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(Object.values(MealType) as MealType[]).map((mt) => (
             <button
-              key={type}
+              key={mt}
               type="button"
-              onClick={() => setMealType(type)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                mealType === type
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+              onClick={() => setMealType(mt)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                mealType === mt
+                  ? 'bg-[#17342A] text-[#F9F6EE]'
+                  : 'bg-[#F3EFE6] text-[#595B55] hover:bg-[#E7E0D1]'
               }`}
             >
-              {mealLabelMap[type]}
+              {mealLabelMap[mt]}
             </button>
           ))}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">{translations.selectDate}:</span>
+          <span className="text-xs font-bold text-[#8D897F]">{translations.selectDate}</span>
           <input
             type="date"
             value={logDate}
             onChange={(e) => e.target.value && setLogDate(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500"
+            className="px-3 py-1.5 rounded-full bg-[#F8F5EE] border border-[#E2DACA] text-xs font-bold text-[#17342A] outline-none"
           />
         </div>
       </div>
 
-      {/* Success Toast */}
+      {/* Floating Success Toast */}
       {toastMsg && (
-        <div
-          className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 text-white text-sm font-semibold shadow-md"
-          role="status"
-        >
+        <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#E6F1EA] border border-[#CBE0D4] text-[#1F5E47] text-sm font-bold animate-editorial-in">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
@@ -384,22 +361,22 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
 
       {mode === 'ai' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Upload / Camera Card */}
-          <div className="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 space-y-4">
+          {/* Left: Photo Capture & Dropzone */}
+          <div className="lg:col-span-5 bento-card rounded-[30px] p-6 space-y-4">
             {isCameraOpen ? (
-              <div className="relative rounded-2xl overflow-hidden bg-slate-900">
+              <div className="relative rounded-2xl overflow-hidden bg-black aspect-[4/3]">
                 <video
                   ref={videoRef}
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-64 object-cover"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-3 px-4">
+                <div className="absolute bottom-3 inset-x-3 flex items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={handleTakeSnapshot}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-500 text-white font-semibold text-sm shadow-lg hover:bg-emerald-600 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#D4663A] text-white text-xs font-bold shadow-lg hover:bg-[#BC552C] transition cursor-pointer"
                   >
                     <Camera className="h-4 w-4" />
                     {translations.takeSnapshot}
@@ -407,19 +384,19 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={stopCamera}
-                    className="p-2.5 rounded-full bg-slate-800/80 text-white hover:bg-slate-800 transition cursor-pointer"
-                    aria-label={translations.closeCamera}
+                    className="inline-flex items-center gap-1 px-4 py-2.5 rounded-full bg-black/60 text-white text-xs font-semibold hover:bg-black/80 transition cursor-pointer"
                   >
                     <X className="h-4 w-4" />
+                    {translations.closeCamera}
                   </button>
                 </div>
               </div>
             ) : previewUrl ? (
-              <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+              <div className="relative rounded-2xl overflow-hidden border border-[#E2DACA] bg-[#F3EFE6]">
                 <img
                   src={previewUrl}
-                  alt="Selected food"
-                  className="w-full max-h-72 object-contain mx-auto"
+                  alt="Selected meal"
+                  className="w-full max-h-72 object-cover"
                 />
                 <button
                   type="button"
@@ -429,7 +406,7 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                     setAnalysisResult(null);
                     setError(null);
                   }}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-full bg-slate-900/65 text-white hover:bg-slate-900 transition cursor-pointer"
+                  className="absolute top-3 right-3 p-2 rounded-full bg-[#17342A]/80 text-white hover:bg-[#17342A] transition cursor-pointer"
                   aria-label={translations.clearImage}
                 >
                   <X className="h-4 w-4" />
@@ -442,38 +419,51 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                   setIsDragging(true);
                 }}
                 onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && file.type.startsWith('image/')) {
+                    processImageBlob(file);
+                  }
+                }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`h-60 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-6 text-center cursor-pointer transition ${
+                className={`rounded-[24px] border-2 border-dashed p-10 text-center transition cursor-pointer ${
                   isDragging
-                    ? 'border-emerald-500 bg-emerald-50/70'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-emerald-400 hover:bg-emerald-50/30'
+                    ? 'border-[#17342A] bg-[#E8F2EC]/60'
+                    : 'border-[#DDD4C4] bg-[#F8F5EE]/80 hover:border-[#B9AE97]'
                 }`}
               >
-                <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+                <div className="h-14 w-14 rounded-2xl bg-[#EFEAE0] text-[#17342A] flex items-center justify-center mx-auto mb-3.5">
                   <Upload className="h-6 w-6" />
                 </div>
-                <p className="text-sm font-semibold text-slate-700">{translations.uploadImage}</p>
-                <p className="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">
+                <p className="font-editorial text-lg font-bold text-[#17342A]">
+                  {translations.uploadImage}
+                </p>
+                <p className="text-xs text-[#7A776E] mt-1.5 leading-relaxed">
                   {translations.dropOrPasteHint}
                 </p>
               </div>
             )}
 
-            <canvas ref={canvasRef} className="hidden" />
             <input
               ref={fileInputRef}
               type="file"
               accept="image/*"
-              onChange={handleFileChange}
               className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) processImageBlob(file);
+                e.target.value = '';
+              }}
             />
+            <canvas ref={canvasRef} className="hidden" />
 
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full bg-[#17342A] text-[#F9F6EE] text-xs font-bold hover:bg-[#234B3D] transition cursor-pointer"
               >
                 <Upload className="h-4 w-4" />
                 {translations.uploadImage}
@@ -481,7 +471,7 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
               <button
                 type="button"
                 onClick={isCameraOpen ? stopCamera : handleOpenCamera}
-                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100 transition cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full bg-[#EFEAE0] text-[#17342A] text-xs font-bold hover:bg-[#E4DCCD] transition cursor-pointer"
               >
                 <Camera className="h-4 w-4" />
                 {isCameraOpen ? translations.closeCamera : translations.captureImage}
@@ -492,7 +482,7 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
               <button
                 type="button"
                 onClick={() => runAnalysis(compressedData.base64, compressedData.mimeType)}
-                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-emerald-700 hover:bg-slate-50 transition cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-[#E2DACA] text-[#595B55] hover:bg-[#F3EFE6] text-xs font-semibold transition cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {translations.reanalyze}
@@ -500,19 +490,21 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
             )}
           </div>
 
-          {/* Right: AI Analysis Result Card */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 min-h-[340px] flex flex-col justify-center">
+          {/* Right: Structured AI Result */}
+          <div className="lg:col-span-7 bento-card rounded-[30px] p-6 sm:p-7 min-h-[340px]">
             {isLoading ? (
               <LoadingSpinner label={translations.analyzingFood} />
             ) : error ? (
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-5 space-y-3 text-center">
-                <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />
-                <p className="text-sm font-medium text-rose-700">{error}</p>
+              <div className="rounded-2xl bg-[#FBEAE8] border border-[#F0CFCB] p-5 space-y-3">
+                <div className="flex items-start gap-2.5 text-[#9E3228]">
+                  <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                  <p className="text-sm font-semibold">{error}</p>
+                </div>
                 {isMissingKeyError && (
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B23D32] text-white text-xs font-bold hover:bg-[#963128] transition cursor-pointer"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                     {translations.openApiSettings}
@@ -521,93 +513,89 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
               </div>
             ) : analysisResult ? (
               <div className="space-y-5">
+                {/* Dish Header */}
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#EAE3D5]">
+                  <div>
+                    <p className="editorial-eyebrow text-[#D4663A]">AI NUTRITION BREAKDOWN</p>
+                    <h3 className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
+                      {analysisResult.foodName}
+                    </h3>
+                    {analysisResult.portionDescription && (
+                      <p className="text-xs text-[#7A776E] mt-1">
+                        {translations.portionLabel}: {analysisResult.portionDescription}
+                      </p>
+                    )}
+                  </div>
+                  {analysisResult.healthScore !== null && (
+                    <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E6F1EA] text-[#1F5E47] border border-[#CBE0D4] text-xs font-bold">
+                      <Award className="h-4 w-4" />
+                      {translations.healthScoreLabel} {analysisResult.healthScore}/10
+                    </div>
+                  )}
+                </div>
+
                 {!analysisResult.isFood ? (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-amber-800 text-sm font-medium">
+                  <div className="rounded-2xl bg-[#FBF2E7] border border-[#EBD4BC] p-4 text-sm text-[#7A3E1E] font-medium">
                     {translations.notFoodWarning}
                   </div>
                 ) : (
                   <>
-                    {/* Food Header + Score */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-xl font-extrabold text-slate-900">
-                          {analysisResult.foodName}
-                        </h3>
-                        {analysisResult.portionDescription && (
-                          <p className="text-xs text-slate-500 mt-1">
-                            {translations.portionLabel}: {analysisResult.portionDescription}
-                          </p>
-                        )}
-                      </div>
-                      {analysisResult.healthScore && (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-sm shrink-0">
-                          <Award className="h-4 w-4" />
-                          {analysisResult.healthScore}/10
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Scaled Calories & Macros */}
+                    {/* Calories + Macros Bento Strip */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div className="bg-emerald-600 text-white rounded-2xl p-3.5 text-center">
-                        <div className="text-[11px] text-emerald-100">{translations.kcal}</div>
-                        <div className="text-2xl font-extrabold mt-0.5">
-                          {Math.round((analysisResult.estimatedCalories || 0) * portionMultiplier)}
-                        </div>
+                      <div className="bento-forest rounded-2xl p-3.5 text-[#F9F6EE] text-center">
+                        <p className="text-[11px] text-[#AFCBBC]">{translations.manualCalories}</p>
+                        <p className="font-editorial text-2xl font-bold text-[#E9C37B] mt-0.5">
+                          {adjustedCalories}
+                        </p>
                       </div>
-                      <div className="bg-emerald-50 rounded-2xl p-3.5 text-center">
-                        <div className="text-[11px] text-emerald-700 font-semibold">
-                          {translations.protein}
-                        </div>
-                        <div className="text-lg font-extrabold text-emerald-900 mt-0.5">
+                      <div className="bg-[#E8F2EC] rounded-2xl p-3.5 text-center">
+                        <p className="text-[11px] text-[#1F5E47] font-semibold">{translations.protein}</p>
+                        <p className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
                           {Math.round(analysisResult.macros.protein * portionMultiplier)}g
-                        </div>
+                        </p>
                       </div>
-                      <div className="bg-sky-50 rounded-2xl p-3.5 text-center">
-                        <div className="text-[11px] text-sky-700 font-semibold">
-                          {translations.carbs}
-                        </div>
-                        <div className="text-lg font-extrabold text-sky-900 mt-0.5">
+                      <div className="bg-[#FBF0E8] rounded-2xl p-3.5 text-center">
+                        <p className="text-[11px] text-[#B24C24] font-semibold">{translations.carbs}</p>
+                        <p className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
                           {Math.round(analysisResult.macros.carbs * portionMultiplier)}g
-                        </div>
+                        </p>
                       </div>
-                      <div className="bg-amber-50 rounded-2xl p-3.5 text-center">
-                        <div className="text-[11px] text-amber-700 font-semibold">
-                          {translations.fat}
-                        </div>
-                        <div className="text-lg font-extrabold text-amber-900 mt-0.5">
+                      <div className="bg-[#FAF3E3] rounded-2xl p-3.5 text-center">
+                        <p className="text-[11px] text-[#966517] font-semibold">{translations.fat}</p>
+                        <p className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
                           {Math.round(analysisResult.macros.fat * portionMultiplier)}g
-                        </div>
+                        </p>
                       </div>
                     </div>
 
-                    {/* Portion Multiplier & One-Click Log */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-slate-500">
-                          {translations.portionMultiplier}:
-                        </span>
-                        {[0.5, 1, 1.5, 2].map((mult) => (
-                          <button
-                            key={mult}
-                            type="button"
-                            onClick={() => setPortionMultiplier(mult)}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                              portionMultiplier === mult
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                            }`}
-                          >
-                            {mult}x
-                          </button>
-                        ))}
+                    {/* Portion Multiplier + One-click Log */}
+                    <div className="p-4 rounded-2xl bg-[#F8F5EE] border border-[#EAE3D5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A776E] mb-1.5">
+                          {translations.portionMultiplier}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {MULTIPLIERS.map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => setPortionMultiplier(m)}
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                                portionMultiplier === m
+                                  ? 'bg-[#17342A] text-[#F9F6EE]'
+                                  : 'bg-[#FDFBF7] border border-[#E2DACA] text-[#595B55] hover:border-[#B9AE97]'
+                              }`}
+                            >
+                              {m}x
+                            </button>
+                          ))}
+                        </div>
                       </div>
-
                       <button
                         type="button"
                         onClick={handleLogAiResult}
                         disabled={!activeProfileId}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-40 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#D4663A] text-white text-xs font-bold hover:bg-[#BC552C] shadow-sm shadow-[#D4663A]/25 transition cursor-pointer shrink-0"
                       >
                         <Plus className="h-4 w-4" />
                         {translations.logToDiary}
@@ -617,14 +605,14 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                 )}
 
                 {/* Evaluation & Advice */}
-                <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                   {analysisResult.evaluation && (
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    <div className="p-4 rounded-2xl bg-[#F8F5EE] border border-[#EAE3D5]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#1F5E47] mb-1.5">
                         {translations.evaluationLabel}
-                      </h4>
+                      </p>
                       <div
-                        className="markdown-body text-sm"
+                        className="markdown-body text-xs"
                         dangerouslySetInnerHTML={{
                           __html: renderSafeMarkdown(analysisResult.evaluation),
                         }}
@@ -632,12 +620,12 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                     </div>
                   )}
                   {analysisResult.advice && (
-                    <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
+                    <div className="p-4 rounded-2xl bg-[#FAF3E8] border border-[#EFE0C9]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#B24C24] mb-1.5">
                         {translations.adviceLabel}
-                      </h4>
+                      </p>
                       <div
-                        className="markdown-body text-sm"
+                        className="markdown-body text-xs"
                         dangerouslySetInnerHTML={{
                           __html: renderSafeMarkdown(analysisResult.advice),
                         }}
@@ -647,9 +635,14 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="text-center py-8 px-4 text-slate-400">
-                <Sparkles className="h-10 w-10 text-emerald-200 mx-auto mb-3" />
-                <p className="text-sm font-medium text-slate-500">
+              <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-4">
+                <div className="h-16 w-16 rounded-2xl bg-[#EFEAE0] text-[#17342A] flex items-center justify-center mb-4">
+                  <Camera className="h-7 w-7 text-[#D4663A]" />
+                </div>
+                <p className="font-editorial text-2xl font-bold text-[#17342A]">
+                  {translations.tabAiScan}
+                </p>
+                <p className="text-xs text-[#7A776E] mt-2 max-w-sm leading-relaxed">
                   {translations.foodAnalyzerSubtitle}
                 </p>
               </div>
@@ -657,17 +650,22 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
           </div>
         </div>
       ) : (
-        /* Manual Entry & Quick Presets Mode */
+        /* Manual + Quick Presets View */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Manual Form */}
+          {/* Manual Entry Form */}
           <form
             onSubmit={handleManualSubmit}
-            className="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 space-y-4"
+            className="lg:col-span-5 bento-card rounded-[30px] p-6 space-y-4"
           >
-            <h3 className="text-lg font-bold text-slate-900">{translations.addManualEntry}</h3>
+            <div>
+              <p className="editorial-eyebrow text-[#8D897F]">CUSTOM ENTRY</p>
+              <h3 className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
+                {translations.tabManualEntry}
+              </h3>
+            </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#4B504B] mb-1.5">
                 {translations.manualFoodName}
               </label>
               <input
@@ -676,28 +674,27 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
                 placeholder={translations.manualFoodNamePlaceholder}
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-white focus:border-[#17342A] outline-none text-sm text-[#17342A]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#4B504B] mb-1.5">
                   {translations.manualCalories}
                 </label>
                 <input
                   type="number"
                   min={0}
-                  max={5000}
                   required
                   value={manualCalories}
                   onChange={(e) => setManualCalories(e.target.value)}
                   placeholder="350"
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 outline-none text-sm font-semibold"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-white focus:border-[#17342A] outline-none text-sm font-bold text-[#17342A]"
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#4B504B] mb-1.5">
                   {translations.manualPortion}
                 </label>
                 <input
@@ -705,49 +702,46 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                   value={manualPortion}
                   onChange={(e) => setManualPortion(e.target.value)}
                   placeholder={translations.manualPortionPlaceholder}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 outline-none text-sm"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-white focus:border-[#17342A] outline-none text-sm text-[#17342A]"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-xs font-semibold text-emerald-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#1F5E47] mb-1">
                   {translations.protein} (g)
                 </label>
                 <input
                   type="number"
                   min={0}
-                  step="0.5"
                   value={manualProtein}
                   onChange={(e) => setManualProtein(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 outline-none text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#E8F2EC]/60 border border-[#CBE0D4] text-sm font-bold text-[#17342A] outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-sky-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#B24C24] mb-1">
                   {translations.carbs} (g)
                 </label>
                 <input
                   type="number"
                   min={0}
-                  step="0.5"
                   value={manualCarbs}
                   onChange={(e) => setManualCarbs(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-sky-500 outline-none text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#FBF0E8]/70 border border-[#F0D2C2] text-sm font-bold text-[#17342A] outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-amber-700 mb-1">
+                <label className="block text-[11px] font-bold text-[#966517] mb-1">
                   {translations.fat} (g)
                 </label>
                 <input
                   type="number"
                   min={0}
-                  step="0.5"
                   value={manualFat}
                   onChange={(e) => setManualFat(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-amber-500 outline-none text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF3E3]/70 border border-[#ECD9B8] text-sm font-bold text-[#17342A] outline-none"
                 />
               </div>
             </div>
@@ -755,36 +749,41 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
             <button
               type="submit"
               disabled={!activeProfileId}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-40 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#17342A] text-[#F9F6EE] text-sm font-bold hover:bg-[#234B3D] shadow-md shadow-[#17342A]/20 transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {translations.addManualEntry}
             </button>
           </form>
 
-          {/* Quick Presets Grid */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
-            <h3 className="text-lg font-bold text-slate-900 mb-4">{translations.quickPresetsTitle}</h3>
+          {/* Quick Presets Bento Grid */}
+          <div className="lg:col-span-7 bento-card rounded-[30px] p-6">
+            <p className="editorial-eyebrow text-[#8D897F]">QUICK PRESETS</p>
+            <h3 className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5 mb-5">
+              {translations.quickPresetsTitle}
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {QUICK_FOOD_PRESETS.map((preset) => (
                 <div
                   key={preset.id}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 hover:border-emerald-200 hover:bg-emerald-50/30 transition"
+                  className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F8F5EE] border border-[#EAE3D5] hover:border-[#C9BEA8] hover:bg-[#FDFBF7] transition"
                 >
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-slate-800 truncate">
+                    <p className="font-bold text-sm text-[#17342A] truncate">
                       {language === 'zh' ? preset.nameZh : preset.nameEn}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {preset.calories} kcal · P{preset.macros.protein} C{preset.macros.carbs} F
-                      {preset.macros.fat}
+                    <p className="text-xs text-[#7A776E] mt-1">
+                      <strong className="font-editorial text-sm text-[#17342A]">
+                        {preset.calories}
+                      </strong>{' '}
+                      kcal · P{preset.macros.protein} C{preset.macros.carbs} F{preset.macros.fat}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleQuickPresetAdd(preset)}
                     disabled={!activeProfileId}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-emerald-700 font-semibold text-xs hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#FDFBF7] border border-[#DDD4C4] text-[#17342A] font-bold text-xs hover:bg-[#17342A] hover:text-[#F9F6EE] hover:border-[#17342A] transition cursor-pointer shrink-0"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     {translations.quickAddBtn}

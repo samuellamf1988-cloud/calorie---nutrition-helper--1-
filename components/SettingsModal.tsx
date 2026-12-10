@@ -108,20 +108,24 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#17342A]/35 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100">
+      <div className="bg-[#FDFBF7] border border-[#E2DACA] rounded-[30px] shadow-2xl w-full max-w-lg overflow-hidden animate-editorial-in">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-          <h2 id="settings-modal-title" className="text-lg font-bold text-slate-900">
-            {translations.settingsTitle}
-          </h2>
+        <div className="flex items-center justify-between px-6 py-5 border-b border-[#EAE3D5]">
+          <div>
+            <p className="editorial-eyebrow text-[#8D897F]">PREFERENCES</p>
+            <h2 id="settings-modal-title" className="font-editorial text-xl font-bold text-[#17342A]">
+              {translations.settingsTitle}
+            </h2>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="p-2 rounded-full text-[#7A776E] hover:bg-[#EFEAE0] hover:text-[#17342A] transition cursor-pointer"
             aria-label={translations.close}
           >
             <X className="h-5 w-5" />
@@ -129,75 +133,81 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex px-6 pt-4 gap-2">
-          <button
-            onClick={() => {
-              setActiveTab('api');
-              setStatusMsg(null);
-            }}
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              activeTab === 'api'
-                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                : 'text-slate-500 hover:bg-slate-50'
-            }`}
-          >
-            <KeyRound className="h-4 w-4" />
-            {translations.apiSettingsTab}
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab('backup');
-              setStatusMsg(null);
-            }}
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-              activeTab === 'backup'
-                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                : 'text-slate-500 hover:bg-slate-50'
-            }`}
-          >
-            <Database className="h-4 w-4" />
-            {translations.dataBackupTab}
-          </button>
+        <div className="px-6 pt-5">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#EFEAE0] border border-[#E2DACA] rounded-full">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('api');
+                setStatusMsg(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+                activeTab === 'api'
+                  ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
+                  : 'text-[#595B55] hover:text-[#17342A]'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {translations.apiSettingsTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('backup');
+                setStatusMsg(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+                activeTab === 'backup'
+                  ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
+                  : 'text-[#595B55] hover:text-[#17342A]'
+              }`}
+            >
+              <Database className="h-3.5 w-3.5" />
+              {translations.dataBackupTab}
+            </button>
+          </div>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-4">
           {activeTab === 'api' ? (
             <>
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="geminiApiKey" className="block text-xs font-bold uppercase tracking-wider text-[#4B504B] mb-1.5">
                   {translations.apiKeyLabel}
                 </label>
                 <div className="relative">
                   <input
+                    id="geminiApiKey"
                     type={showKey ? 'text' : 'password'}
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     placeholder={translations.apiKeyPlaceholder}
-                    className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition"
+                    className="w-full pl-4 pr-11 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-white focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 outline-none text-sm font-mono text-[#17342A] transition"
                   />
                   <button
                     type="button"
                     onClick={() => setShowKey((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    aria-label="Toggle API Key visibility"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8D897F] hover:text-[#17342A] cursor-pointer"
+                    aria-label="Toggle visibility"
                   >
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-[#7A776E] mt-2 leading-relaxed">
                   {hasEnvKey ? translations.apiKeyEnvHint : translations.apiKeyLocalHint}
                 </p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="geminiModel" className="block text-xs font-bold uppercase tracking-wider text-[#4B504B] mb-1.5">
                   {translations.modelLabel}
                 </label>
                 <select
+                  id="geminiModel"
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-white focus:border-[#17342A] outline-none text-sm font-medium text-[#17342A]"
                 >
                   {AVAILABLE_GEMINI_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -207,58 +217,56 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 hover:text-emerald-700 hover:underline"
-                >
-                  {translations.getApiKeyLink}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-                {apiKey && (
-                  <button
-                    type="button"
-                    onClick={handleClearKey}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-rose-500 hover:text-rose-600 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {translations.clearApiKey}
-                  </button>
-                )}
-              </div>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2E6B55] hover:text-[#17342A] transition"
+              >
+                {translations.getApiKeyLink}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
 
-              <div className="flex gap-3 pt-2">
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[#17342A] text-[#F9F6EE] text-xs font-bold hover:bg-[#234B3D] transition cursor-pointer"
+                >
+                  {translations.saveSettings}
+                </button>
                 <button
                   type="button"
                   onClick={handleTest}
                   disabled={isTesting}
-                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#EFEAE0] text-[#17342A] text-xs font-bold hover:bg-[#E4DCCD] disabled:opacity-50 transition cursor-pointer"
                 >
-                  <Sparkles className="h-4 w-4 text-emerald-600" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#D4663A]" />
                   {isTesting ? translations.testingConnection : translations.testConnection}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
-                >
-                  {translations.saveSettings}
-                </button>
+                {apiKey && (
+                  <button
+                    type="button"
+                    onClick={handleClearKey}
+                    className="p-2.5 rounded-full border border-[#F0D6D3] text-[#B23D32] hover:bg-[#FBEAE8] transition cursor-pointer"
+                    title={translations.clearApiKey}
+                    aria-label={translations.clearApiKey}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              <p className="text-xs text-[#6E6C64] leading-relaxed bg-[#F8F5EE] border border-[#EAE3D5] p-4 rounded-2xl">
                 {translations.backupHint}
               </p>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={onExportBackup}
-                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full bg-[#17342A] text-[#F9F6EE] text-xs font-bold hover:bg-[#234B3D] transition cursor-pointer"
                 >
                   <Download className="h-4 w-4" />
                   {translations.exportBackup}
@@ -266,7 +274,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full bg-[#EFEAE0] text-[#17342A] text-xs font-bold hover:bg-[#E4DCCD] transition cursor-pointer"
                 >
                   <Upload className="h-4 w-4" />
                   {translations.importBackup}
@@ -275,8 +283,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                   ref={fileInputRef}
                   type="file"
                   accept="application/json"
-                  className="hidden"
                   onChange={handleFileImport}
+                  className="hidden"
                 />
               </div>
             </div>
@@ -284,17 +292,16 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {statusMsg && (
             <div
-              className={`flex items-start gap-2.5 p-3.5 rounded-xl text-sm ${
+              className={`flex items-start gap-2 p-3.5 rounded-2xl text-xs font-semibold ${
                 statusMsg.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+                  ? 'bg-[#E6F1EA] text-[#1F5E47] border border-[#CBE0D4]'
+                  : 'bg-[#FBEAE8] text-[#9E3228] border border-[#F0CFCB]'
               }`}
-              role="status"
             >
               {statusMsg.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               )}
               <span>{statusMsg.text}</span>
             </div>

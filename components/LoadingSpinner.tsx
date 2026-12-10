@@ -10,14 +10,14 @@ interface LoadingSpinnerProps {
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ label, message }) => {
   const text = label || message;
   return (
-    <div className="flex flex-col items-center justify-center py-8 gap-3" role="status" aria-live="polite">
-      <div className="relative flex items-center justify-center">
-        <div className="h-12 w-12 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 text-emerald-600 animate-spin" />
-        </div>
+    <div className="flex flex-col items-center justify-center py-10 gap-3.5" role="status" aria-live="polite">
+      <div className="h-12 w-12 rounded-2xl bg-[#EFEAE0] border border-[#E2DACA] flex items-center justify-center shadow-2xs">
+        <Loader2 className="h-6 w-6 text-[#17342A] animate-spin" />
       </div>
       {text && (
-        <p className="text-sm font-medium text-slate-600 animate-pulse text-center">{text}</p>
+        <p className="text-sm font-medium text-[#6E6C64] animate-pulse text-center max-w-xs">
+          {text}
+        </p>
       )}
     </div>
   );

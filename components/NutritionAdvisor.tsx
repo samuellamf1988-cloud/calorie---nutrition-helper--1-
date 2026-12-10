@@ -38,7 +38,9 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
   const [userGoal, setUserGoal] = useState<string>('');
   const [dietaryPreferences, setDietaryPreferences] = useState<string>('');
   const [includeToday, setIncludeToday] = useState<boolean>(true);
-  const [advice, setAdvice] = useState<string | null>(null);
+  const [advice, setAdvice] = useState<string | null>(
+    history.find((h) => h.profileId === profile.id)?.content ?? null,
+  );
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isMissingKey, setIsMissingKey] = useState<boolean>(false);
@@ -99,130 +101,152 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-extrabold text-slate-900">
+        <p className="editorial-eyebrow text-[#8D897F] mb-1">PERSONAL DIETITIAN</p>
+        <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#17342A]">
           {translations.nutritionAdvisorTitle}
         </h2>
-        <p className="text-sm text-slate-500 mt-1">{translations.nutritionAdvisorSubtitle}</p>
+        <p className="text-sm text-[#6E6C64] mt-1">{translations.nutritionAdvisorSubtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Request Form */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 space-y-5">
-          {/* Context Toggle */}
-          <button
-            type="button"
-            onClick={() => setIncludeToday((v) => !v)}
-            className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
-              includeToday
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                : 'bg-slate-50 border-slate-200 text-slate-600'
-            }`}
-          >
-            {includeToday ? (
-              <CheckSquare className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-            ) : (
-              <Square className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
-            )}
-            <span className="text-xs font-medium leading-relaxed">
-              {translations.includeTodayDataLabel
-                .replace('{consumed}', String(todaySummary.calories))
-                .replace('{target}', String(profile.dailyCalorieTarget))}
-            </span>
-          </button>
-
-          {/* Goal Input + Quick Chips */}
-          <div>
-            <label htmlFor="advisorGoal" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              {translations.yourGoal}
-            </label>
-            <input
-              id="advisorGoal"
-              type="text"
-              value={userGoal}
-              onChange={(e) => setUserGoal(e.target.value)}
-              placeholder={translations.goalPlaceholder}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition"
-            />
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {translations.quickGoalChips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => appendChip(userGoal, chip, setUserGoal)}
-                  className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
-                >
-                  + {chip}
-                </button>
-              ))}
+        {/* Left: Request Card + History */}
+        <div className="lg:col-span-5 space-y-5">
+          <div className="bento-card rounded-[30px] p-6 space-y-5">
+            {/* Profile Context Summary */}
+            <div className="bento-forest rounded-2xl p-4 text-[#F9F6EE] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold">
+                {profile.name} · {translations.dailyTarget}{' '}
+                <strong className="font-editorial text-sm text-[#E9C37B]">
+                  {profile.dailyCalorieTarget}
+                </strong>{' '}
+                kcal
+              </span>
+              <span className="text-[#BBD5C6] font-medium">
+                P {profile.macroTargets.protein}g · C {profile.macroTargets.carbs}g · F{' '}
+                {profile.macroTargets.fat}g
+              </span>
             </div>
+
+            {/* Context Toggle */}
+            <button
+              type="button"
+              onClick={() => setIncludeToday((v) => !v)}
+              className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                includeToday
+                  ? 'bg-[#E8F2EC]/75 border-[#C8DED0] text-[#17342A]'
+                  : 'bg-[#F8F5EE] border-[#E2DACA] text-[#6E6C64]'
+              }`}
+            >
+              {includeToday ? (
+                <CheckSquare className="h-5 w-5 text-[#1F5E47] shrink-0 mt-0.5" />
+              ) : (
+                <Square className="h-5 w-5 text-[#9B968B] shrink-0 mt-0.5" />
+              )}
+              <span className="text-xs font-semibold leading-relaxed">
+                {translations.includeTodayDataLabel
+                  .replace('{consumed}', String(todaySummary.calories))
+                  .replace('{target}', String(profile.dailyCalorieTarget))}
+              </span>
+            </button>
+
+            {/* Goal Input + Chips */}
+            <div>
+              <label htmlFor="advisorGoal" className="block text-[#4B504B] text-xs font-bold uppercase tracking-wider mb-1.5">
+                {translations.yourGoal}
+              </label>
+              <input
+                id="advisorGoal"
+                type="text"
+                value={userGoal}
+                onChange={(e) => setUserGoal(e.target.value)}
+                placeholder={translations.goalPlaceholder}
+                className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-[#FDFBF7] focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 outline-none text-sm text-[#17342A] transition"
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2.5">
+                {translations.quickGoalChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => appendChip(userGoal, chip, setUserGoal)}
+                    className="px-3 py-1 rounded-full bg-[#EFEAE0] hover:bg-[#17342A] hover:text-[#F9F6EE] text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
+                  >
+                    + {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Preferences Input + Chips */}
+            <div>
+              <label htmlFor="advisorPref" className="block text-[#4B504B] text-xs font-bold uppercase tracking-wider mb-1.5">
+                {translations.dietaryPreferences}
+              </label>
+              <textarea
+                id="advisorPref"
+                rows={3}
+                value={dietaryPreferences}
+                onChange={(e) => setDietaryPreferences(e.target.value)}
+                placeholder={translations.dietaryPlaceholder}
+                className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-[#FDFBF7] focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 outline-none text-sm text-[#17342A] resize-y transition"
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2.5">
+                {translations.quickPrefChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => appendChip(dietaryPreferences, chip, setDietaryPreferences)}
+                    className="px-3 py-1 rounded-full bg-[#EFEAE0] hover:bg-[#D4663A] hover:text-white text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
+                  >
+                    + {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFetchAdvice}
+              disabled={isLoading}
+              className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#17342A] text-[#F9F6EE] font-semibold text-sm hover:bg-[#234B3D] disabled:opacity-50 shadow-md shadow-[#17342A]/20 transition cursor-pointer"
+            >
+              <Sparkles className="h-4 w-4 text-[#E9B963]" />
+              {isLoading ? translations.gettingAdvice : translations.getAdvice}
+            </button>
           </div>
 
-          {/* Dietary Preferences + Quick Chips */}
-          <div>
-            <label htmlFor="advisorPref" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              {translations.dietaryPreferences}
-            </label>
-            <textarea
-              id="advisorPref"
-              rows={3}
-              value={dietaryPreferences}
-              onChange={(e) => setDietaryPreferences(e.target.value)}
-              placeholder={translations.dietaryPlaceholder}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm resize-y transition"
-            />
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {translations.quickPrefChips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => appendChip(dietaryPreferences, chip, setDietaryPreferences)}
-                  className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
-                >
-                  + {chip}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleFetchAdvice}
-            disabled={isLoading}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
-          >
-            <Sparkles className="h-4 w-4" />
-            {isLoading ? translations.gettingAdvice : translations.getAdvice}
-          </button>
-
-          {/* Advice History */}
-          {profileHistory.length > 0 && (
-            <div className="pt-4 border-t border-slate-100">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
-                <History className="h-3.5 w-3.5" />
+          {/* History Card */}
+          <div className="bento-card rounded-[28px] p-5">
+            <div className="flex items-center gap-2 mb-3.5">
+              <History className="h-4 w-4 text-[#8D897F]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#595B55]">
                 {translations.adviceHistoryTitle}
               </h3>
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {profileHistory.slice(0, 6).map((item) => (
+            </div>
+            {profileHistory.length === 0 ? (
+              <p className="text-xs text-[#9B968B] py-4 text-center">{translations.noAdviceHistory}</p>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {profileHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50/40 border border-slate-100 transition"
+                    className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F8F5EE] border border-[#EAE3D5] hover:border-[#C9BEA8] transition"
                   >
                     <button
                       type="button"
                       onClick={() => setAdvice(item.content)}
                       className="text-left min-w-0 flex-1 cursor-pointer"
                     >
-                      <p className="text-xs font-semibold text-slate-700 truncate">
+                      <p className="text-xs font-bold text-[#17342A] truncate">
                         {item.goal || translations.personalizedAdvice}
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-[#8D897F] mt-0.5">
                         {new Date(item.createdAt).toLocaleString()}
                       </p>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteAdvice(item.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="p-1.5 rounded-full text-[#9B968B] hover:text-[#B23D32] hover:bg-[#FBEAE8] transition cursor-pointer"
                       aria-label={translations.deleteHistoryItem}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -230,25 +254,25 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Right: Advice Output */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 shadow-xs border border-slate-100 min-h-[380px]">
+        {/* Right: Editorial Advice Column */}
+        <div className="lg:col-span-7 bento-card rounded-[32px] p-6 sm:p-8 min-h-[420px]">
           {isLoading ? (
-            <div className="h-72 flex items-center justify-center">
-              <LoadingSpinner label={translations.gettingAdvice} />
-            </div>
+            <LoadingSpinner label={translations.gettingAdvice} />
           ) : error ? (
-            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-6 text-center space-y-3">
-              <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />
-              <p className="text-sm font-medium text-rose-700">{error}</p>
+            <div className="rounded-2xl bg-[#FBEAE8] border border-[#F0CFCB] p-5 space-y-3">
+              <div className="flex items-start gap-2.5 text-[#9E3228]">
+                <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                <p className="text-sm font-semibold">{error}</p>
+              </div>
               {isMissingKey && (
                 <button
                   type="button"
                   onClick={onOpenSettings}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B23D32] text-white text-xs font-semibold hover:bg-[#963128] transition cursor-pointer"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   {translations.openApiSettings}
@@ -257,18 +281,29 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
             </div>
           ) : advice ? (
             <div>
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
-                <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-emerald-600" />
-                  {translations.personalizedAdvice}
-                </h3>
+              <div className="flex items-center justify-between gap-2 pb-4 mb-6 border-b border-[#EAE3D5]">
+                <div>
+                  <p className="editorial-eyebrow text-[#D4663A]">NUTRITION EDITORIAL</p>
+                  <h3 className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
+                    {translations.personalizedAdvice}
+                  </h3>
+                </div>
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-semibold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EFEAE0] hover:bg-[#E4DCCD] text-[#17342A] text-xs font-bold transition cursor-pointer"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? translations.copied : translations.copy}
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#2E6B55]" />
+                      {translations.copied}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      {translations.copy}
+                    </>
+                  )}
                 </button>
               </div>
               <div
@@ -277,12 +312,14 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
               />
             </div>
           ) : (
-            <div className="h-72 flex flex-col items-center justify-center text-center px-6">
-              <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
-                <Sparkles className="h-7 w-7" />
+            <div className="h-full min-h-[340px] flex flex-col items-center justify-center text-center px-6">
+              <div className="h-16 w-16 rounded-2xl bg-[#EFEAE0] text-[#17342A] flex items-center justify-center mb-4">
+                <Sparkles className="h-7 w-7 text-[#D4663A]" />
               </div>
-              <p className="font-bold text-slate-700">{translations.nutritionAdvisorTitle}</p>
-              <p className="text-sm text-slate-400 mt-1.5 max-w-md leading-relaxed">
+              <p className="font-editorial text-2xl font-bold text-[#17342A]">
+                {translations.nutritionAdvisorTitle}
+              </p>
+              <p className="text-xs text-[#7A776E] mt-2 max-w-sm leading-relaxed">
                 {translations.nutritionAdvisorSubtitle}
               </p>
             </div>

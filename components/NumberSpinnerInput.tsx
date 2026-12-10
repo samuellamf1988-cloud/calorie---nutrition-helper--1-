@@ -10,7 +10,6 @@ interface NumberSpinnerInputProps {
   min?: number;
   max?: number;
   step?: number;
-  allowDecimal?: boolean;
   unit?: string;
   ariaLabel?: string;
   className?: string;
@@ -24,99 +23,99 @@ const NumberSpinnerInput: React.FC<NumberSpinnerInputProps> = ({
   min = 0,
   max = Infinity,
   step = 1,
-  allowDecimal = false,
   unit,
   ariaLabel,
   className = '',
 }) => {
-  const [displayValue, setDisplayValue] = useState<string>(String(value));
+  const isDecimal = step < 1;
+  const formatNum = useCallback(
+    (num: number) => (isDecimal ? Number(num.toFixed(1)).toString() : Math.round(num).toString()),
+    [isDecimal],
+  );
+
+  const [displayValue, setDisplayValue] = useState<string>(formatNum(value));
 
   useEffect(() => {
     const parsed = parseFloat(displayValue);
-    if (parsed !== value || Number.isNaN(parsed)) {
-      setDisplayValue(String(value));
+    if (isNaN(parsed) || Math.abs(parsed - value) > 0.001) {
+      setDisplayValue(formatNum(value));
     }
-  }, [value]);
+  }, [value, formatNum]);
 
-  const clampAndRound = useCallback(
-    (num: number) => {
-      const clamped = Math.max(min, Math.min(max, num));
-      return allowDecimal ? Number(clamped.toFixed(1)) : Math.round(clamped);
+  const commitValue = useCallback(
+    (raw: string) => {
+      const parsed = isDecimal ? parseFloat(raw) : parseInt(raw, 10);
+      const safe = isNaN(parsed) ? min : Math.max(min, Math.min(max, parsed));
+      const normalized = isDecimal ? Math.round(safe * 10) / 10 : Math.round(safe);
+      onChange(normalized);
+      setDisplayValue(formatNum(normalized));
     },
-    [min, max, allowDecimal],
+    [isDecimal, min, max, onChange, formatNum],
   );
 
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value;
-      // 仅允许数字和（当允许小数时）一个小数点
-      const pattern = allowDecimal ? /^\d*\.?\d*$/ : /^\d*$/;
-      if (!pattern.test(raw)) return;
-
-      setDisplayValue(raw);
-      const parsed = allowDecimal ? parseFloat(raw) : parseInt(raw, 10);
-      if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) {
-        onChange(allowDecimal ? Number(parsed.toFixed(1)) : parsed);
+      const next = e.target.value;
+      setDisplayValue(next);
+      const parsed = isDecimal ? parseFloat(next) : parseInt(next, 10);
+      if (!isNaN(parsed) && parsed >= min && parsed <= max) {
+        const normalized = isDecimal ? Math.round(parsed * 10) / 10 : Math.round(parsed);
+        onChange(normalized);
       }
     },
-    [allowDecimal, min, max, onChange],
+    [isDecimal, min, max, onChange],
   );
 
   const handleBlur = useCallback(() => {
-    const parsed = allowDecimal ? parseFloat(displayValue) : parseInt(displayValue, 10);
-    const nextValue = Number.isNaN(parsed) ? min : clampAndRound(parsed);
-    if (nextValue !== value) {
-      onChange(nextValue);
-    }
-    setDisplayValue(String(nextValue));
-  }, [allowDecimal, displayValue, min, clampAndRound, value, onChange]);
+    commitValue(displayValue);
+  }, [commitValue, displayValue]);
 
   const handleIncrement = useCallback(() => {
-    const next = clampAndRound(value + step);
+    const next = Math.min(max, Number((value + step).toFixed(2)));
     onChange(next);
-    setDisplayValue(String(next));
-  }, [value, step, clampAndRound, onChange]);
+    setDisplayValue(formatNum(next));
+  }, [value, max, step, onChange, formatNum]);
 
   const handleDecrement = useCallback(() => {
-    const next = clampAndRound(value - step);
+    const next = Math.max(min, Number((value - step).toFixed(2)));
     onChange(next);
-    setDisplayValue(String(next));
-  }, [value, step, clampAndRound, onChange]);
+    setDisplayValue(formatNum(next));
+  }, [value, min, step, onChange, formatNum]);
 
   return (
     <div className={`flex flex-col ${className}`}>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-600 mb-1.5">
+      <label htmlFor={id} className="block text-[#4B504B] text-xs font-bold uppercase tracking-wider mb-1.5">
         {label}
       </label>
-      <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500 transition">
+      <div className="flex items-center bg-[#F8F5EE] border border-[#E2DACA] rounded-2xl overflow-hidden focus-within:bg-[#FDFBF7] focus-within:border-[#17342A] focus-within:ring-2 focus-within:ring-[#17342A]/12 transition">
         <button
           type="button"
           onClick={handleDecrement}
           disabled={value <= min}
-          className="px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="px-3 py-2.5 text-[#595B55] hover:bg-[#EAE3D5] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
           aria-label={`Decrease ${label}`}
         >
           <Minus className="h-4 w-4" />
         </button>
-        <div className="flex-1 flex items-center justify-center px-2">
+        <div className="flex-1 flex items-center justify-center gap-1 px-2">
           <input
             type="text"
-            inputMode={allowDecimal ? 'decimal' : 'numeric'}
+            inputMode={isDecimal ? 'decimal' : 'numeric'}
             id={id}
-            className="w-full text-center py-2 text-slate-800 font-semibold text-base bg-transparent focus:outline-none"
+            className="w-full text-center py-2 text-[#17342A] font-editorial font-bold text-lg bg-transparent focus:outline-none"
             value={displayValue}
             onChange={handleInputChange}
             onBlur={handleBlur}
             required
             aria-label={ariaLabel || label}
           />
-          {unit && <span className="text-xs text-slate-400 font-medium pr-1">{unit}</span>}
+          {unit && <span className="text-xs font-semibold text-[#8D897F] pr-1">{unit}</span>}
         </div>
         <button
           type="button"
           onClick={handleIncrement}
           disabled={value >= max}
-          className="px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
+          className="px-3 py-2.5 text-[#595B55] hover:bg-[#EAE3D5] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
           aria-label={`Increase ${label}`}
         >
           <Plus className="h-4 w-4" />
