@@ -15,7 +15,7 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background-color: var(--canvas-bg);
     background-image:
       radial-gradient(ellipse 75% 55% at 8% -5%, rgba(167, 204, 183, 0.28) 0%, transparent 62%),
@@ -27,9 +27,9 @@
   }
 }
 
-/* 杂志风衬线大标题与数字字体 */
+/* 杂志风衬线大标题与数字字体（本地高质量衬线栈，零外链阻塞） */
 .font-editorial {
-  font-family: 'Fraunces', 'Noto Serif SC', Georgia, serif;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Georgia', 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
   font-feature-settings: "tnum" on, "lnum" on;
 }
 

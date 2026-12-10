@@ -82,7 +82,7 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({
       {showForm && (
         <div className="bento-card rounded-[32px] p-6 sm:p-8">
           <h3 className="font-editorial text-2xl font-bold text-[#17342A] mb-6">
-            {editingProfile ? translations.updateProfile : translations.addProfile}
+            {editingProfile ? translations.editProfileTitle : translations.addProfile}
           </h3>
           <ProfileForm
             initialProfile={editingProfile}

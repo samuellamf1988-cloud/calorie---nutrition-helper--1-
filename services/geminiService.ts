@@ -3,13 +3,16 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { AI_LANGUAGE_INSTRUCTION, DEFAULT_GEMINI_MODEL } from '../constants';
 import {
   ActivityLevel,
+  AiPersona,
   DailySummary,
   FoodImageAnalysisResult,
   NutritionGoal,
   Profile,
+  TrafficLightLevel,
 } from '../types';
 import { Language } from '../context/LanguageContext';
 import { getEffectiveApiKey, loadApiSettings } from './storageService';
+import { inferTrafficLight } from './burnConverter';
 
 export class MissingApiKeyError extends Error {
   constructor(language: Language) {
@@ -44,6 +47,15 @@ const GOAL_LABELS: Record<NutritionGoal, string> = {
   [NutritionGoal.LOSE_WEIGHT]: 'Fat loss (moderate caloric deficit)',
   [NutritionGoal.MAINTAIN]: 'Maintain weight & overall health',
   [NutritionGoal.GAIN_MUSCLE]: 'Lean muscle gain (moderate caloric surplus)',
+};
+
+const PERSONA_INSTRUCTIONS: Record<AiPersona, string> = {
+  bestie:
+    'Persona: Sassy, witty, internet-savvy best friend ("毒舌闺蜜"). Deliver a sharp, funny, relatable one-liner roastComment (max 38 Chinese chars or 22 English words) that feels screenshot-worthy for Xiaohongshu/Instagram, plus a super practical rescueTip (e.g., scraping off half the cream saves 120 kcal).',
+  coach:
+    'Persona: Strict, no-nonsense fitness coach ("严厉教练"). Deliver a punchy, disciplined one-liner roastComment about macros/workout payback, plus a direct, actionable rescueTip.',
+  gentle:
+    'Persona: Warm, soothing, zero-anxiety wellness companion ("温柔哄睡"). Deliver a comforting, uplifting one-liner roastComment that relieves food guilt, plus a gentle, easy-to-follow rescueTip.',
 };
 
 /**
@@ -114,22 +126,27 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
 };
 
 /**
- * 使用标准多模态模型 + 严格 JSON Schema 分析食物图片
+ * 使用标准多模态模型 + 严格 JSON Schema 分析食物图片（支持红绿灯定级与 AI 人设锐评）
  */
 export const analyzeFoodImage = async (
   base64Image: string,
   mimeType: string,
   language: Language,
+  persona: AiPersona = 'bestie',
 ): Promise<FoodImageAnalysisResult> => {
   const { ai, modelName } = getClientAndModel(language);
 
-  const prompt = `Analyze this image as a professional nutritionist.
+  const prompt = `Analyze this image as a viral-savvy professional nutritionist.
 1. Determine whether the image clearly shows food or beverages ("isFood": boolean).
-2. Identify the dish or food items ("foodName") and estimate the visible portion ("portionDescription").
+2. Identify the dish/food items ("foodName") and estimate the visible portion ("portionDescription").
 3. Estimate total calories in kcal ("estimatedCalories") and macronutrients in grams: "protein", "carbs", "fat".
-4. Give a "healthScore" from 1 to 10 (10 = very nutritious & balanced).
-5. Provide a concise "evaluation" of nutritional balance and actionable "advice" (e.g., what to pair with it or portion tips).
-If the image does NOT show food, set "isFood" to false, "estimatedCalories" to 0, macros to 0, "healthScore" to 0, and explain gently in "evaluation" and "advice".
+4. Give a "healthScore" from 1 to 10 (10 = very nutritious & balanced) and a traffic-light rating ("trafficLight"):
+   - "green": guilt-free, balanced, low-to-moderate calories
+   - "yellow": moderate calories or slightly carb/fat heavy, enjoy in moderation
+   - "red": calorie assassin (high sugar/oil/calories or low nutritional density)
+5. ${PERSONA_INSTRUCTIONS[persona]}
+6. Provide concise "evaluation" and "advice".
+If the image does NOT show food, set "isFood" to false, "estimatedCalories" to 0, macros to 0, "healthScore" to 0, "trafficLight" to "yellow", and politely explain in evaluation/roastComment.
 ${AI_LANGUAGE_INSTRUCTION[language]}`;
 
   try {
@@ -159,6 +176,9 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
             carbs: { type: Type.NUMBER },
             fat: { type: Type.NUMBER },
             healthScore: { type: Type.NUMBER },
+            trafficLight: { type: Type.STRING },
+            roastComment: { type: Type.STRING },
+            rescueTip: { type: Type.STRING },
             evaluation: { type: Type.STRING },
             advice: { type: Type.STRING },
           },
@@ -171,11 +191,14 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
             'carbs',
             'fat',
             'healthScore',
+            'trafficLight',
+            'roastComment',
+            'rescueTip',
             'evaluation',
             'advice',
           ],
         },
-        temperature: 0.3,
+        temperature: 0.45,
       },
     });
 
@@ -202,6 +225,9 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
       carbs?: number;
       fat?: number;
       healthScore?: number;
+      trafficLight?: string;
+      roastComment?: string;
+      rescueTip?: string;
       evaluation?: string;
       advice?: string;
     };
@@ -212,19 +238,31 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
       return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : 0;
     };
 
+    const estimatedCalories = isFood ? clampNum(parsed.estimatedCalories) : null;
+    const healthScore = isFood ? clampNum(parsed.healthScore, 1, 10) : null;
+    const rawLight = String(parsed.trafficLight || '').toLowerCase();
+    const trafficLight: TrafficLightLevel =
+      rawLight === 'green' || rawLight === 'yellow' || rawLight === 'red'
+        ? rawLight
+        : inferTrafficLight(estimatedCalories, healthScore);
+
     return {
       isFood,
       foodName:
         parsed.foodName?.trim() ||
         (language === 'zh' ? '未识别食物' : 'Unidentified Food'),
       portionDescription: parsed.portionDescription?.trim() || '',
-      estimatedCalories: isFood ? clampNum(parsed.estimatedCalories) : null,
+      estimatedCalories,
       macros: {
         protein: isFood ? clampNum(parsed.protein, 0, 500) : 0,
         carbs: isFood ? clampNum(parsed.carbs, 0, 1000) : 0,
         fat: isFood ? clampNum(parsed.fat, 0, 500) : 0,
       },
-      healthScore: isFood ? clampNum(parsed.healthScore, 1, 10) : null,
+      healthScore,
+      trafficLight,
+      roastComment: parsed.roastComment?.trim() || parsed.evaluation?.trim() || '',
+      rescueTip: parsed.rescueTip?.trim() || parsed.advice?.trim() || '',
+      persona,
       evaluation: parsed.evaluation?.trim() || '',
       advice: parsed.advice?.trim() || '',
     };
@@ -253,7 +291,7 @@ export const testApiConnection = async (
   }
   const ai = new GoogleGenAI({ apiKey: trimmedKey });
   const response = await ai.models.generateContent({
-    model: modelName || DEFAULT_GEMINI_MODEL,
+    model: modelName,
     contents: 'Reply with OK only.',
     config: {
       maxOutputTokens: 16,

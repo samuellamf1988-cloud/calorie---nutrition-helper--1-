@@ -27,6 +27,10 @@ export enum MealType {
 
 export type BmiCategory = 'underweight' | 'normal' | 'overweight' | 'obese';
 
+export type TrafficLightLevel = 'green' | 'yellow' | 'red';
+
+export type AiPersona = 'bestie' | 'coach' | 'gentle';
+
 export interface MacroNutrients {
   protein: number; // 克 (g)
   carbs: number;   // 克 (g)
@@ -62,6 +66,10 @@ export interface FoodImageAnalysisResult {
   estimatedCalories: number | null;
   macros: MacroNutrients;
   healthScore: number | null; // 1-10 分
+  trafficLight: TrafficLightLevel;
+  roastComment: string;
+  rescueTip: string;
+  persona: AiPersona;
   evaluation: string;
   advice: string;
 }

@@ -42,6 +42,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
   useEffect(() => {
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+    document.title = language === 'zh' ? zh.documentTitle : en.documentTitle;
   }, [language]);
 
   const translations = language === 'en' ? en : zh;
