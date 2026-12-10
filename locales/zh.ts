@@ -153,7 +153,7 @@ export const zh = {
   generatePosterBtn: '生成测评海报',
   posterModalTitle: '小红书风竖版测评海报',
   posterDownloadBtn: '一键保存高清海报',
-  posterHint: '长按或保存高清 3:4 竖图，直接发小红书 / 朋友圈分享',
+  posterHint: '手机端（微信 / iOS Safari）可直接长按上方图片保存或转发',
   posterGenerating: '正在绘制高清测评海报...',
   analyzingFood: 'AI 正在识别食材、份量与营养素...',
   reanalyze: '重新识别',

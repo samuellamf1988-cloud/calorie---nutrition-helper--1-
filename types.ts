@@ -68,10 +68,22 @@ export interface FoodImageAnalysisResult {
   healthScore: number | null; // 1-10 分
   trafficLight: TrafficLightLevel;
   roastComment: string;
+  personaComments: Record<AiPersona, string>;
   rescueTip: string;
   persona: AiPersona;
   evaluation: string;
   advice: string;
+}
+
+export interface AiQuotaInfo {
+  remainingFreeCount: number | null;
+  dailyLimit: number | null;
+  isUnlimited: boolean;
+}
+
+export interface AiCallEnvelope<T> {
+  data: T;
+  quota: AiQuotaInfo;
 }
 
 export interface FoodLogEntry {

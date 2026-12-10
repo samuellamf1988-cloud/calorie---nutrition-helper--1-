@@ -155,7 +155,7 @@ export const en: Translations = {
   generatePosterBtn: 'Create Share Poster',
   posterModalTitle: 'Shareable Food Review Poster',
   posterDownloadBtn: 'Save HD Poster (PNG)',
-  posterHint: '3:4 HD vertical card ready to share on social feeds or stories',
+  posterHint: 'On mobile (WeChat / iOS Safari), long-press the image above to save or share',
   posterGenerating: 'Rendering HD poster...',
   analyzingFood: 'AI is analyzing ingredients, portion & macros...',
   reanalyze: 'Re-analyze',

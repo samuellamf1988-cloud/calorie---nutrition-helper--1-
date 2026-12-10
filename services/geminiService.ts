@@ -12,7 +12,7 @@ import {
 } from '../types';
 import { Language } from '../context/LanguageContext';
 import { getEffectiveApiKey, loadApiSettings } from './storageService';
-import { inferTrafficLight } from './burnConverter';
+import { getFallbackPersonaComments, inferTrafficLight } from './burnConverter';
 
 export class MissingApiKeyError extends Error {
   constructor(language: Language) {
@@ -47,15 +47,6 @@ const GOAL_LABELS: Record<NutritionGoal, string> = {
   [NutritionGoal.LOSE_WEIGHT]: 'Fat loss (moderate caloric deficit)',
   [NutritionGoal.MAINTAIN]: 'Maintain weight & overall health',
   [NutritionGoal.GAIN_MUSCLE]: 'Lean muscle gain (moderate caloric surplus)',
-};
-
-const PERSONA_INSTRUCTIONS: Record<AiPersona, string> = {
-  bestie:
-    'Persona: Sassy, witty, internet-savvy best friend ("毒舌闺蜜"). Deliver a sharp, funny, relatable one-liner roastComment (max 38 Chinese chars or 22 English words) that feels screenshot-worthy for Xiaohongshu/Instagram, plus a super practical rescueTip (e.g., scraping off half the cream saves 120 kcal).',
-  coach:
-    'Persona: Strict, no-nonsense fitness coach ("严厉教练"). Deliver a punchy, disciplined one-liner roastComment about macros/workout payback, plus a direct, actionable rescueTip.',
-  gentle:
-    'Persona: Warm, soothing, zero-anxiety wellness companion ("温柔哄睡"). Deliver a comforting, uplifting one-liner roastComment that relieves food guilt, plus a gentle, easy-to-follow rescueTip.',
 };
 
 /**
@@ -126,7 +117,8 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
 };
 
 /**
- * 使用标准多模态模型 + 严格 JSON Schema 分析食物图片（支持红绿灯定级与 AI 人设锐评）
+ * 使用标准多模态模型 + 严格 JSON Schema 分析食物图片
+ * 单次调用同时返回 3 种人设定制短金句（毒舌闺蜜 / 严厉教练 / 温柔哄睡），零二次扣费、切换即刻生效！
  */
 export const analyzeFoodImage = async (
   base64Image: string,
@@ -141,12 +133,16 @@ export const analyzeFoodImage = async (
 2. Identify the dish/food items ("foodName") and estimate the visible portion ("portionDescription").
 3. Estimate total calories in kcal ("estimatedCalories") and macronutrients in grams: "protein", "carbs", "fat".
 4. Give a "healthScore" from 1 to 10 (10 = very nutritious & balanced) and a traffic-light rating ("trafficLight"):
-   - "green": guilt-free, balanced, low-to-moderate calories
-   - "yellow": moderate calories or slightly carb/fat heavy, enjoy in moderation
-   - "red": calorie assassin (high sugar/oil/calories or low nutritional density)
-5. ${PERSONA_INSTRUCTIONS[persona]}
-6. Provide concise "evaluation" and "advice".
-If the image does NOT show food, set "isFood" to false, "estimatedCalories" to 0, macros to 0, "healthScore" to 0, "trafficLight" to "yellow", and politely explain in evaluation/roastComment.
+   - "green": <= 300 kcal or high-protein low-fat balanced meal
+   - "yellow": 300~600 kcal moderate meal
+   - "red": > 600 kcal or high sugar/oil/fat calorie assassin
+5. Generate THREE ultra-short, punchy, food-specific one-liners (each <= 36 Chinese chars or <= 20 English words, specifically naming key ingredients like boba/cheese foam/fried skin):
+   - "bestieComment": Sassy, witty, Xiaohongshu-style best friend roast ("毒舌闺蜜")
+   - "coachComment": Strict, punchy fitness coach callout ("严厉教练")
+   - "gentleComment": Warm, soothing, zero-guilt encouragement ("温柔哄睡")
+6. Generate one ultra-practical "rescueTip" (e.g., "scrape off half the cream to save ~120 kcal").
+7. Provide concise "evaluation" and "advice".
+If the image does NOT show food, set "isFood" to false, "estimatedCalories" to 0, macros to 0, "healthScore" to 0, "trafficLight" to "yellow".
 ${AI_LANGUAGE_INSTRUCTION[language]}`;
 
   try {
@@ -177,7 +173,9 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
             fat: { type: Type.NUMBER },
             healthScore: { type: Type.NUMBER },
             trafficLight: { type: Type.STRING },
-            roastComment: { type: Type.STRING },
+            bestieComment: { type: Type.STRING },
+            coachComment: { type: Type.STRING },
+            gentleComment: { type: Type.STRING },
             rescueTip: { type: Type.STRING },
             evaluation: { type: Type.STRING },
             advice: { type: Type.STRING },
@@ -192,7 +190,9 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
             'fat',
             'healthScore',
             'trafficLight',
-            'roastComment',
+            'bestieComment',
+            'coachComment',
+            'gentleComment',
             'rescueTip',
             'evaluation',
             'advice',
@@ -226,7 +226,9 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
       fat?: number;
       healthScore?: number;
       trafficLight?: string;
-      roastComment?: string;
+      bestieComment?: string;
+      coachComment?: string;
+      gentleComment?: string;
       rescueTip?: string;
       evaluation?: string;
       advice?: string;
@@ -238,29 +240,45 @@ ${AI_LANGUAGE_INSTRUCTION[language]}`;
       return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : 0;
     };
 
+    const foodName =
+      parsed.foodName?.trim() ||
+      (language === 'zh' ? '未识别食物' : 'Unidentified Food');
     const estimatedCalories = isFood ? clampNum(parsed.estimatedCalories) : null;
+    const macros = {
+      protein: isFood ? clampNum(parsed.protein, 0, 500) : 0,
+      carbs: isFood ? clampNum(parsed.carbs, 0, 1000) : 0,
+      fat: isFood ? clampNum(parsed.fat, 0, 500) : 0,
+    };
     const healthScore = isFood ? clampNum(parsed.healthScore, 1, 10) : null;
     const rawLight = String(parsed.trafficLight || '').toLowerCase();
     const trafficLight: TrafficLightLevel =
       rawLight === 'green' || rawLight === 'yellow' || rawLight === 'red'
         ? rawLight
-        : inferTrafficLight(estimatedCalories, healthScore);
+        : inferTrafficLight(estimatedCalories, macros, healthScore);
+
+    // AI 定制金句为主，任何缺失字段自动由本地模板池兜底
+    const fallbacks = getFallbackPersonaComments(
+      foodName,
+      estimatedCalories ?? 0,
+      trafficLight,
+      language,
+    );
+    const personaComments: Record<AiPersona, string> = {
+      bestie: parsed.bestieComment?.trim() || fallbacks.bestie,
+      coach: parsed.coachComment?.trim() || fallbacks.coach,
+      gentle: parsed.gentleComment?.trim() || fallbacks.gentle,
+    };
 
     return {
       isFood,
-      foodName:
-        parsed.foodName?.trim() ||
-        (language === 'zh' ? '未识别食物' : 'Unidentified Food'),
+      foodName,
       portionDescription: parsed.portionDescription?.trim() || '',
       estimatedCalories,
-      macros: {
-        protein: isFood ? clampNum(parsed.protein, 0, 500) : 0,
-        carbs: isFood ? clampNum(parsed.carbs, 0, 1000) : 0,
-        fat: isFood ? clampNum(parsed.fat, 0, 500) : 0,
-      },
+      macros,
       healthScore,
       trafficLight,
-      roastComment: parsed.roastComment?.trim() || parsed.evaluation?.trim() || '',
+      roastComment: personaComments[persona],
+      personaComments,
       rescueTip: parsed.rescueTip?.trim() || parsed.advice?.trim() || '',
       persona,
       evaluation: parsed.evaluation?.trim() || '',

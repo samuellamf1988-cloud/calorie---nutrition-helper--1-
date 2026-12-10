@@ -1,4 +1,5 @@
 // services/posterGenerator.ts
+import QRCode from 'qrcode';
 import { AiPersona, FoodImageAnalysisResult, TrafficLightLevel } from '../types';
 import type { Language } from '../context/LanguageContext';
 import { convertCaloriesToEquivalents } from './burnConverter';
@@ -6,8 +7,10 @@ import { convertCaloriesToEquivalents } from './burnConverter';
 export interface PosterInput {
   imageSrc: string;
   result: FoodImageAnalysisResult;
+  persona: AiPersona;
   portionMultiplier: number;
   language: Language;
+  shareUrl?: string;
 }
 
 const loadImage = (src: string): Promise<HTMLImageElement> =>
@@ -76,16 +79,19 @@ const drawWrappedText = (
 };
 
 /**
- * 纯前端 Canvas 生成小红书风 3:4 竖版食物测评海报 (900 x 1200)
+ * 纯前端 Canvas 生成小红书风 3:4 超清竖版食物测评海报 (1080 x 1440)
+ * 使用 qrcode 本地绘制二维码，彻底避免外部 URL 跨域污染 Canvas！
  */
 export const generateReviewPoster = async ({
   imageSrc,
   result,
+  persona,
   portionMultiplier,
   language,
+  shareUrl,
 }: PosterInput): Promise<string> => {
-  const W = 900;
-  const H = 1200;
+  const W = 1080;
+  const H = 1440;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -100,14 +106,13 @@ export const generateReviewPoster = async ({
   ctx.fillStyle = '#F6F3EC';
   ctx.fillRect(0, 0, W, H);
 
-  // 顶部柔和光晕
-  const topGlow = ctx.createRadialGradient(140, 80, 20, 140, 80, 420);
+  const topGlow = ctx.createRadialGradient(160, 100, 20, 160, 100, 500);
   topGlow.addColorStop(0, 'rgba(167, 204, 183, 0.28)');
   topGlow.addColorStop(1, 'rgba(246, 243, 236, 0)');
   ctx.fillStyle = topGlow;
   ctx.fillRect(0, 0, W, H);
 
-  const rightGlow = ctx.createRadialGradient(820, 200, 20, 820, 200, 380);
+  const rightGlow = ctx.createRadialGradient(980, 240, 20, 980, 240, 460);
   rightGlow.addColorStop(0, 'rgba(235, 191, 148, 0.28)');
   rightGlow.addColorStop(1, 'rgba(246, 243, 236, 0)');
   ctx.fillStyle = rightGlow;
@@ -120,35 +125,38 @@ export const generateReviewPoster = async ({
     day: 'numeric',
   });
   ctx.fillStyle = '#17342A';
-  ctx.font = `700 24px ${serifFont}`;
-  ctx.fillText('NutriPulse', 52, 66);
+  ctx.font = `700 30px ${serifFont}`;
+  ctx.fillText('NutriPulse', 64, 78);
 
   ctx.fillStyle = '#8D897F';
-  ctx.font = `700 14px ${sansFont}`;
-  ctx.fillText(isZh ? 'FOOD ASSASSIN LAB · 食物热量测评卡' : 'FOOD ASSASSIN LAB · NUTRITION CARD', 200, 64);
+  ctx.font = `700 17px ${sansFont}`;
+  ctx.fillText(
+    isZh ? 'FOOD ASSASSIN LAB · 食物热量测评卡' : 'FOOD ASSASSIN LAB · NUTRITION CARD',
+    246,
+    76,
+  );
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#7A776E';
-  ctx.font = `600 16px ${sansFont}`;
-  ctx.fillText(dateStr, W - 52, 64);
+  ctx.font = `600 19px ${sansFont}`;
+  ctx.fillText(dateStr, W - 64, 76);
   ctx.textAlign = 'left';
 
-  // 细分割线
   ctx.strokeStyle = '#E2DACA';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(52, 86);
-  ctx.lineTo(W - 52, 86);
+  ctx.moveTo(64, 104);
+  ctx.lineTo(W - 64, 104);
   ctx.stroke();
 
   // 3. 大圆角食物实拍图 (object-cover 居中裁切)
-  const imgX = 52;
-  const imgY = 110;
-  const imgW = W - 104;
-  const imgH = 440;
+  const imgX = 64;
+  const imgY = 132;
+  const imgW = W - 128;
+  const imgH = 528;
 
   ctx.save();
-  drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
+  drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 38);
   ctx.clip();
   try {
     const img = await loadImage(imageSrc);
@@ -160,18 +168,16 @@ export const generateReviewPoster = async ({
     ctx.fillStyle = '#EAE3D5';
     ctx.fillRect(imgX, imgY, imgW, imgH);
   }
-  // 底部轻微暗角以便层次清晰
-  const vignette = ctx.createLinearGradient(0, imgY + imgH - 120, 0, imgY + imgH);
+  const vignette = ctx.createLinearGradient(0, imgY + imgH - 140, 0, imgY + imgH);
   vignette.addColorStop(0, 'rgba(23, 52, 42, 0)');
   vignette.addColorStop(1, 'rgba(23, 52, 42, 0.45)');
   ctx.fillStyle = vignette;
-  ctx.fillRect(imgX, imgY + imgH - 120, imgW, 120);
+  ctx.fillRect(imgX, imgY + imgH - 140, imgW, 140);
   ctx.restore();
 
-  // 食物图片柔边
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = 3;
-  drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 32);
+  ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 38);
   ctx.stroke();
 
   // 4. 右上角倾斜复古红绿灯印章
@@ -179,39 +185,35 @@ export const generateReviewPoster = async ({
     TrafficLightLevel,
     { color: string; bg: string; labelZh: string; labelEn: string }
   > = {
-    red: { color: '#C83E2E', bg: 'rgba(253, 245, 243, 0.94)', labelZh: '热量刺客！', labelEn: 'ASSASSIN!' },
-    yellow: { color: '#B87616', bg: 'rgba(253, 249, 240, 0.94)', labelZh: '浅尝辄止', labelEn: 'WATCH OUT' },
-    green: { color: '#1F6B4E', bg: 'rgba(242, 250, 245, 0.94)', labelZh: '放心炫！', labelEn: 'GUILT-FREE' },
+    red: { color: '#C83E2E', bg: 'rgba(253, 245, 243, 0.95)', labelZh: '热量刺客！', labelEn: 'ASSASSIN!' },
+    yellow: { color: '#B87616', bg: 'rgba(253, 249, 240, 0.95)', labelZh: '浅尝辄止', labelEn: 'WATCH OUT' },
+    green: { color: '#1F6B4E', bg: 'rgba(242, 250, 245, 0.95)', labelZh: '放心炫！', labelEn: 'GUILT-FREE' },
   };
   const stamp = stampMeta[result.trafficLight] ?? stampMeta.yellow;
 
   ctx.save();
-  ctx.translate(W - 148, imgY + 92);
+  ctx.translate(W - 176, imgY + 110);
   ctx.rotate((-13 * Math.PI) / 180);
   ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, Math.PI * 2);
+  ctx.arc(0, 0, 88, 0, Math.PI * 2);
   ctx.fillStyle = stamp.bg;
   ctx.fill();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6;
   ctx.strokeStyle = stamp.color;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, 62, 0, Math.PI * 2);
-  ctx.lineWidth = 1.8;
-  ctx.setLineDash([5, 4]);
+  ctx.arc(0, 0, 74, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 5]);
   ctx.stroke();
   ctx.setLineDash([]);
 
   ctx.fillStyle = stamp.color;
   ctx.textAlign = 'center';
-  ctx.font = `800 22px ${sansFont}`;
-  ctx.fillText(isZh ? stamp.labelZh : stamp.labelEn, 0, 8);
-  ctx.font = `700 12px ${sansFont}`;
-  ctx.fillText(
-    result.healthScore ? `${result.healthScore}/10 SCORE` : 'AI RATED',
-    0,
-    30,
-  );
+  ctx.font = `800 26px ${sansFont}`;
+  ctx.fillText(isZh ? stamp.labelZh : stamp.labelEn, 0, 10);
+  ctx.font = `700 15px ${sansFont}`;
+  ctx.fillText(result.healthScore ? `${result.healthScore}/10 SCORE` : 'AI RATED', 0, 36);
   ctx.restore();
   ctx.textAlign = 'left';
 
@@ -222,139 +224,167 @@ export const generateReviewPoster = async ({
   const fat = Math.round(result.macros.fat * portionMultiplier);
   const burn = convertCaloriesToEquivalents(cal);
 
-  const cardY = 576;
-  const cardH = 212;
-  const forestGrad = ctx.createLinearGradient(52, cardY, W - 52, cardY + cardH);
+  const cardY = 690;
+  const cardH = 250;
+  const forestGrad = ctx.createLinearGradient(64, cardY, W - 64, cardY + cardH);
   forestGrad.addColorStop(0, '#163228');
   forestGrad.addColorStop(1, '#234A3C');
   ctx.fillStyle = forestGrad;
-  drawRoundedRect(ctx, 52, cardY, W - 104, cardH, 28);
+  drawRoundedRect(ctx, 64, cardY, W - 128, cardH, 34);
   ctx.fill();
 
-  // 菜品名称 & 份量
   ctx.fillStyle = '#F9F6EE';
-  ctx.font = `700 32px ${serifFont}`;
+  ctx.font = `700 38px ${serifFont}`;
   const dishTitle =
     result.foodName.length > 16 ? result.foodName.slice(0, 16) + '…' : result.foodName;
-  ctx.fillText(dishTitle, 84, cardY + 58);
+  ctx.fillText(dishTitle, 102, cardY + 68);
 
   if (result.portionDescription) {
     ctx.fillStyle = '#AFCBBC';
-    ctx.font = `500 17px ${sansFont}`;
+    ctx.font = `500 20px ${sansFont}`;
     const portionText =
       portionMultiplier === 1
         ? result.portionDescription
         : `${result.portionDescription} ×${portionMultiplier}`;
-    ctx.fillText(portionText.slice(0, 32), 84, cardY + 90);
+    ctx.fillText(portionText.slice(0, 34), 102, cardY + 106);
   }
 
-  // 右侧超大号热量数字
   ctx.textAlign = 'right';
   ctx.fillStyle = '#E9C37B';
-  ctx.font = `700 62px ${serifFont}`;
-  ctx.fillText(String(cal), W - 150, cardY + 78);
+  ctx.font = `700 74px ${serifFont}`;
+  ctx.fillText(String(cal), W - 180, cardY + 92);
   ctx.fillStyle = '#B8D4C4';
-  ctx.font = `700 22px ${sansFont}`;
-  ctx.fillText('kcal', W - 84, cardY + 74);
+  ctx.font = `700 26px ${sansFont}`;
+  ctx.fillText('kcal', W - 102, cardY + 88);
   ctx.textAlign = 'left';
 
   // 扎心运动换算条
   ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-  drawRoundedRect(ctx, 84, cardY + 114, W - 168, 44, 14);
+  drawRoundedRect(ctx, 102, cardY + 134, W - 204, 52, 16);
   ctx.fill();
 
   ctx.fillStyle = '#FBE4B4';
-  ctx.font = `700 18px ${sansFont}`;
+  ctx.font = `700 21px ${sansFont}`;
   const burnText = isZh
     ? `≈ ${burn.riceBowls} 碗米饭   ·   需慢跑 ${burn.jogMinutes} 分钟   ·   或跳绳 ${burn.jumpRopeMinutes} 分钟`
     : `≈ ${burn.riceBowls} bowls rice  ·  ${burn.jogMinutes} min jog  ·  ${burn.jumpRopeMinutes} min jump rope`;
-  ctx.fillText(burnText, 106, cardY + 142);
+  ctx.fillText(burnText, 128, cardY + 168);
 
-  // 底部三色宏量文字
-  ctx.font = `600 17px ${sansFont}`;
+  // 三色宏量文字
+  ctx.font = `600 21px ${sansFont}`;
   ctx.fillStyle = '#A8DFC1';
-  ctx.fillText(isZh ? `蛋白质 ${protein}g` : `Protein ${protein}g`, 84, cardY + 190);
+  ctx.fillText(isZh ? `蛋白质 ${protein}g` : `Protein ${protein}g`, 102, cardY + 224);
   ctx.fillStyle = '#F5B597';
-  ctx.fillText(isZh ? `碳水 ${carbs}g` : `Carbs ${carbs}g`, 280, cardY + 190);
+  ctx.fillText(isZh ? `碳水 ${carbs}g` : `Carbs ${carbs}g`, 340, cardY + 224);
   ctx.fillStyle = '#F2D28B';
-  ctx.fillText(isZh ? `脂肪 ${fat}g` : `Fat ${fat}g`, 460, cardY + 190);
+  ctx.fillText(isZh ? `脂肪 ${fat}g` : `Fat ${fat}g`, 560, cardY + 224);
 
   // 6. AI 人设锐评 + 补救建议暖白卡片
-  const quoteY = 812;
-  const quoteH = 264;
+  const quoteY = 968;
+  const quoteH = 292;
   ctx.fillStyle = '#FDFBF7';
-  drawRoundedRect(ctx, 52, quoteY, W - 104, quoteH, 28);
+  drawRoundedRect(ctx, 64, quoteY, W - 128, quoteH, 34);
   ctx.fill();
   ctx.strokeStyle = '#E8E1D3';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
   const personaNames: Record<AiPersona, { zh: string; en: string }> = {
-    bestie: { zh: '毒舌闺蜜锐评', en: 'SASSY BESTIE ROAST' },
-    coach: { zh: '严厉教练点名', en: 'STRICT COACH CALLOUT' },
-    gentle: { zh: '温柔哄睡寄语', en: 'GENTLE BUDDY NOTE' },
+    bestie: { zh: '💅 毒舌闺蜜锐评', en: '💅 SASSY BESTIE ROAST' },
+    coach: { zh: '🏋️ 严厉教练点名', en: '🏋️ STRICT COACH CALLOUT' },
+    gentle: { zh: '🌙 温柔哄睡寄语', en: '🌙 GENTLE BUDDY NOTE' },
   };
-  const pName = personaNames[result.persona] ?? personaNames.bestie;
+  const pName = personaNames[persona] ?? personaNames.bestie;
 
-  // 人设徽章
   ctx.fillStyle = '#FBEAE2';
-  drawRoundedRect(ctx, 84, quoteY + 26, 176, 32, 16);
+  drawRoundedRect(ctx, 102, quoteY + 30, 240, 38, 19);
   ctx.fill();
   ctx.fillStyle = '#C45125';
-  ctx.font = `700 15px ${sansFont}`;
-  ctx.fillText(isZh ? pName.zh : pName.en, 102, quoteY + 48);
+  ctx.font = `700 18px ${sansFont}`;
+  ctx.fillText(isZh ? pName.zh : pName.en, 122, quoteY + 56);
 
-  // 大号金句锐评
+  const activeComment =
+    result.personaComments?.[persona] || result.roastComment || result.evaluation;
   ctx.fillStyle = '#17342A';
-  ctx.font = `700 24px ${serifFont}`;
+  ctx.font = `700 28px ${serifFont}`;
   drawWrappedText(
     ctx,
-    `“${result.roastComment || result.evaluation}”`,
-    84,
-    quoteY + 96,
-    W - 168,
-    36,
+    `“${activeComment}”`,
+    102,
+    quoteY + 114,
+    W - 204,
+    42,
     3,
   );
 
-  // 补救建议小条
+  // 补救建议条
   ctx.fillStyle = '#E8F2EC';
-  drawRoundedRect(ctx, 84, quoteY + 188, W - 168, 54, 16);
+  drawRoundedRect(ctx, 102, quoteY + 214, W - 204, 56, 18);
   ctx.fill();
   ctx.fillStyle = '#1F5E47';
-  ctx.font = `700 17px ${sansFont}`;
+  ctx.font = `700 20px ${sansFont}`;
   const rescuePrefix = isZh ? '补救神技：' : 'Quick Fix: ';
   drawWrappedText(
     ctx,
     rescuePrefix + (result.rescueTip || result.advice),
-    104,
-    quoteY + 221,
-    W - 208,
-    24,
+    124,
+    quoteY + 250,
+    W - 248,
+    26,
     1,
   );
 
-  // 7. 底部品牌水印栏
+  // 7. 底部品牌水印 + 纯本地自绘二维码（零跨域污染）
+  const footerY = 1290;
   ctx.fillStyle = '#17342A';
-  ctx.font = `700 22px ${serifFont}`;
+  ctx.font = `700 28px ${serifFont}`;
   ctx.fillText(
     isZh ? '拍一拍，测测是不是热量刺客' : 'Snap & Spot Calorie Assassins',
-    52,
-    H - 56,
+    64,
+    footerY + 46,
   );
   ctx.fillStyle = '#8D897F';
-  ctx.font = `600 15px ${sansFont}`;
-  ctx.fillText('NutriPulse AI · Personal Calorie & Nutrition Lab', 52, H - 28);
+  ctx.font = `600 18px ${sansFont}`;
+  ctx.fillText(
+    isZh ? '扫码测测你手里这顿 · NutriPulse AI 热量手账' : 'Scan to test your meal · NutriPulse AI Lab',
+    64,
+    footerY + 82,
+  );
 
-  // 右下角精致品牌小徽标
-  ctx.fillStyle = '#17342A';
-  drawRoundedRect(ctx, W - 160, H - 82, 108, 48, 24);
-  ctx.fill();
-  ctx.fillStyle = '#E9C37B';
-  ctx.textAlign = 'center';
-  ctx.font = `700 15px ${sansFont}`;
-  ctx.fillText('NUTRIPULSE', W - 106, H - 53);
-  ctx.textAlign = 'left';
+  // 本地离屏 Canvas 生成真实二维码并贴入右下角
+  const qrTargetUrl =
+    shareUrl ||
+    (typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://github.com/samuellamf1988-cloud/calorie---nutrition-helper--1-');
+  try {
+    const qrCanvas = document.createElement('canvas');
+    await QRCode.toCanvas(qrCanvas, qrTargetUrl, {
+      width: 112,
+      margin: 1,
+      color: {
+        dark: '#17342A',
+        light: '#FDFBF7',
+      },
+    });
+    ctx.fillStyle = '#FDFBF7';
+    drawRoundedRect(ctx, W - 186, footerY - 6, 122, 122, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#E2DACA';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.drawImage(qrCanvas, W - 181, footerY - 1, 112, 112);
+  } catch {
+    // 极端兜底：纯文字徽章
+    ctx.fillStyle = '#17342A';
+    drawRoundedRect(ctx, W - 196, footerY + 20, 132, 56, 28);
+    ctx.fill();
+    ctx.fillStyle = '#E9C37B';
+    ctx.textAlign = 'center';
+    ctx.font = `700 18px ${sansFont}`;
+    ctx.fillText('NUTRIPULSE', W - 130, footerY + 55);
+    ctx.textAlign = 'left';
+  }
 
   return canvas.toDataURL('image/png', 0.96);
 };

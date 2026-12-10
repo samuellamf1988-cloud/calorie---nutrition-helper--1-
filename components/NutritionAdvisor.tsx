@@ -11,7 +11,8 @@ import {
   CheckSquare,
   Square,
 } from 'lucide-react';
-import { getNutritionAdvice, MissingApiKeyError } from '../services/geminiService';
+import { MissingApiKeyError } from '../services/geminiService';
+import { getAiClient } from '../services/aiClient';
 import { renderSafeMarkdown } from '../services/markdownService';
 import LoadingSpinner from './LoadingSpinner';
 import { useLanguage } from '../context/LanguageContext';
@@ -60,7 +61,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
     setIsMissingKey(false);
     setAdvice(null);
     try {
-      const generated = await getNutritionAdvice(
+      const { data: generated } = await getAiClient().getNutritionAdvice(
         profile,
         userGoal,
         dietaryPreferences,

@@ -20,7 +20,9 @@ import {
   Wand2,
 } from 'lucide-react';
 import LoadingSpinner from './LoadingSpinner';
-import { analyzeFoodImage, MissingApiKeyError } from '../services/geminiService';
+import SharePoster from './SharePoster';
+import { MissingApiKeyError } from '../services/geminiService';
+import { getAiClient } from '../services/aiClient';
 import { compressImageFile } from '../services/imageUtils';
 import { renderSafeMarkdown } from '../services/markdownService';
 import { getLocalDateString } from '../services/storageService';
@@ -28,11 +30,14 @@ import {
   convertCaloriesToEquivalents,
   createDemoFoodImageDataUrl,
   getDemoAnalysisResult,
+  getFallbackPersonaComments,
+  inferTrafficLight,
 } from '../services/burnConverter';
 import { generateReviewPoster } from '../services/posterGenerator';
 import { QUICK_FOOD_PRESETS } from '../constants';
 import {
   AiPersona,
+  AiQuotaInfo,
   FoodImageAnalysisResult,
   FoodLogEntry,
   MealType,
@@ -82,9 +87,10 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  // 测评海报弹窗状态
+  // 测评海报与免费额度占位状态
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
+  const [quotaInfo, setQuotaInfo] = useState<AiQuotaInfo | null>(null);
 
   // 一键记账参数
   const [portionMultiplier, setPortionMultiplier] = useState<number>(1);
@@ -164,8 +170,14 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
       setAnalysisResult(null);
       setPortionMultiplier(1);
       try {
-        const result = await analyzeFoodImage(base64, mimeType, language, targetPersona);
-        setAnalysisResult(result);
+        const envelope = await getAiClient().analyzeFoodImage(
+          base64,
+          mimeType,
+          language,
+          targetPersona,
+        );
+        setAnalysisResult(envelope.data);
+        setQuotaInfo(envelope.quota);
       } catch (err) {
         if (err instanceof MissingApiKeyError) {
           setIsMissingKeyError(true);
@@ -178,12 +190,23 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     [language],
   );
 
+  // 单次识别已返回 3 种人设金句，切换人设零等待、零二次扣费！
   const handleSelectPersona = (nextPersona: AiPersona) => {
     setPersona(nextPersona);
     if (isDemoMode) {
       setAnalysisResult(getDemoAnalysisResult(nextPersona, language));
-    } else if (compressedData && !isLoading) {
-      runAnalysis(compressedData.base64, compressedData.mimeType, nextPersona);
+      return;
+    }
+    if (analysisResult?.personaComments?.[nextPersona]) {
+      setAnalysisResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              persona: nextPersona,
+              roastComment: prev.personaComments[nextPersona],
+            }
+          : prev,
+      );
     }
   };
 
@@ -276,6 +299,7 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
       const dataUrl = await generateReviewPoster({
         imageSrc: previewUrl,
         result: analysisResult,
+        persona,
         portionMultiplier,
         language,
       });
@@ -285,14 +309,6 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     } finally {
       setIsGeneratingPoster(false);
     }
-  };
-
-  const handleDownloadPoster = () => {
-    if (!posterUrl) return;
-    const a = document.createElement('a');
-    a.href = posterUrl;
-    a.download = `nutripulse-review-${Date.now()}.png`;
-    a.click();
   };
 
   const handleLogAiResult = () => {
@@ -323,41 +339,52 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
     e.preventDefault();
     if (!manualName.trim()) return;
     const calories = Math.max(0, Math.round(Number(manualCalories) || 0));
+    const macros = {
+      protein: Math.max(0, Math.round(Number(manualProtein) || 0)),
+      carbs: Math.max(0, Math.round(Number(manualCarbs) || 0)),
+      fat: Math.max(0, Math.round(Number(manualFat) || 0)),
+    };
+    const foodName = manualName.trim();
     onAddFoodLog({
       profileId: activeProfileId,
       date: logDate,
       mealType,
-      name: manualName.trim(),
+      name: foodName,
       calories,
-      macros: {
-        protein: Math.max(0, Math.round(Number(manualProtein) || 0)),
-        carbs: Math.max(0, Math.round(Number(manualCarbs) || 0)),
-        fat: Math.max(0, Math.round(Number(manualFat) || 0)),
-      },
+      macros,
       portionDescription: manualPortion.trim() || undefined,
       source: 'manual',
     });
+    const light = inferTrafficLight(calories, macros);
+    const roast = getFallbackPersonaComments(foodName, calories, light, language)[persona];
     setManualName('');
     setManualPortion('');
     setManualCalories('');
     setManualProtein('0');
     setManualCarbs('0');
     setManualFat('0');
-    showToast(translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType]));
+    showToast(
+      `${translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType])} ${roast}`,
+    );
   };
 
   const handleQuickPresetAdd = (preset: (typeof QUICK_FOOD_PRESETS)[number]) => {
+    const foodName = language === 'zh' ? preset.nameZh : preset.nameEn;
     onAddFoodLog({
       profileId: activeProfileId,
       date: logDate,
       mealType,
-      name: language === 'zh' ? preset.nameZh : preset.nameEn,
+      name: foodName,
       calories: preset.calories,
       macros: { ...preset.macros },
       portionDescription: language === 'zh' ? preset.portionZh : preset.portionEn,
       source: 'preset',
     });
-    showToast(translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType]));
+    const light = inferTrafficLight(preset.calories, preset.macros);
+    const roast = getFallbackPersonaComments(foodName, preset.calories, light, language)[persona];
+    showToast(
+      `${translations.loggedSuccessToast.replace('{meal}', mealLabelMap[mealType])} ${roast}`,
+    );
   };
 
   const adjustedCalories =
@@ -823,8 +850,15 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
                           </span>
                         </div>
                         <p className="font-editorial text-lg sm:text-xl font-bold text-[#17342A] leading-snug">
-                          “{analysisResult.roastComment}”
+                          “{analysisResult.personaComments?.[persona] || analysisResult.roastComment}”
                         </p>
+                        {quotaInfo && !quotaInfo.isUnlimited && quotaInfo.remainingFreeCount !== null && (
+                          <p className="text-[11px] text-[#8D897F] font-semibold">
+                            {language === 'zh'
+                              ? `今日剩余免费识别次数：${quotaInfo.remainingFreeCount}`
+                              : `Free scans left today: ${quotaInfo.remainingFreeCount}`}
+                          </p>
+                        )}
                         {analysisResult.rescueTip && (
                           <div className="flex items-start gap-2 pt-2.5 border-t border-[#E6D6BF] text-xs text-[#1F5E47] font-semibold leading-relaxed">
                             <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-[#2E6B55]" />
@@ -1112,49 +1146,12 @@ const FoodImageAnalyzer: React.FC<FoodImageAnalyzerProps> = ({
         </div>
       )}
 
-      {/* Shareable Xiaohongshu Poster Preview Modal */}
-      {posterUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#17342A]/55 backdrop-blur-md"
-          role="dialog"
-          aria-modal="true"
-          aria-label={translations.posterModalTitle}
-        >
-          <div className="bg-[#FDFBF7] border border-[#E2DACA] rounded-[28px] shadow-2xl w-full max-w-md overflow-hidden animate-editorial-in">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#EAE3D5]">
-              <h3 className="font-editorial text-lg font-bold text-[#17342A]">
-                {translations.posterModalTitle}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPosterUrl(null)}
-                className="p-2 rounded-full text-[#7A776E] hover:bg-[#EFEAE0] transition cursor-pointer"
-                aria-label={translations.close}
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="p-5 flex flex-col items-center gap-4">
-              <div className="w-full max-h-[62vh] overflow-y-auto rounded-2xl border border-[#E2DACA] shadow-md">
-                <img
-                  src={posterUrl}
-                  alt={translations.posterModalTitle}
-                  className="w-full h-auto block"
-                />
-              </div>
-              <p className="text-xs text-[#7A776E] text-center">{translations.posterHint}</p>
-              <button
-                type="button"
-                onClick={handleDownloadPoster}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#17342A] text-[#F9F6EE] text-sm font-bold hover:bg-[#234B3D] shadow-md transition cursor-pointer"
-              >
-                <Download className="h-4 w-4" />
-                {translations.posterDownloadBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Shareable Xiaohongshu 1080×1440 Poster Preview Modal */}
+      <SharePoster
+        posterDataUrl={posterUrl}
+        foodName={analysisResult?.foodName}
+        onClose={() => setPosterUrl(null)}
+      />
     </div>
   );
 };

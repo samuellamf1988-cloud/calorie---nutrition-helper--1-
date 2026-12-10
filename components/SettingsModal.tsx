@@ -21,7 +21,7 @@ import {
   loadApiSettings,
   saveApiSettings,
 } from '../services/storageService';
-import { testApiConnection } from '../services/geminiService';
+import { getAiClient } from '../services/aiClient';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -78,7 +78,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     setStatusMsg(null);
     try {
       const effectiveKey = apiKey.trim() || getEffectiveApiKey().apiKey;
-      await testApiConnection(effectiveKey, modelName, language);
+      await getAiClient().testConnection(effectiveKey, modelName, language);
       setStatusMsg({ type: 'success', text: translations.connectionSuccess });
     } catch (err) {
       setStatusMsg({
