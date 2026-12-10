@@ -1,20 +1,36 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# NutriPulse · 健康生活与营养助手 (v2.0)
 
-# Run and deploy your AI Studio app
+一款现代化的个人热量、宏量营养素与 AI 拍食追踪 Web 应用，基于 **Vite + React 19 + TypeScript + Tailwind CSS v4 + Google Gemini API** 构建，支持纯前端静态部署。
 
-This contains everything you need to run your app locally.
+## 核心功能
 
-View your app in AI Studio: https://ai.studio/apps/temp/3
+- **多档案健康指标计算**：支持无限个人档案、小数体重、活动水平与目标（科学减脂 / 保持健康 / 增肌塑形），自动实时计算 **BMI、BMR、TDEE、每日推荐热量目标与蛋白质/碳水/脂肪克数**，并自动兼容迁移 v1 历史档案。
+- **今日看板与近 7 天趋势**：SVG 环形热量预算进度表、三大营养素进度条、近 7 天热量趋势柱状图（含目标参考线）与按日期/餐次分类的饮食明细。
+- **AI 拍食识图 + 一键记账**：支持点击上传、拖拽图片、**`Ctrl+V` 粘贴截图**与实时调用摄像头拍照；使用标准多模态模型配合 JSON `responseSchema` 精准输出菜品名、份量、热量、三大营养素、健康评分与科学建议，支持按份量倍率（`0.5x` ~ `2x`）一键记入饮食日志。
+- **离线手动记账 & 常见食物速记**：无需 API Key 也可手动录入或一键速记常见健康餐食。
+- **AI 专属营养顾问**：可一键附带今日已摄入数据，让 AI 根据剩余热量与宏量营养素缺口定制下一餐或全天方案，内置快捷标签、安全 Markdown 渲染、一键复制与历史建议回看。
+- **灵活的 API Key 配置 & 数据备份**：支持 `.env.local` 默认配置与网页右上角「API 设置」本地配置（仅存于浏览器 `localStorage`），并提供不含密钥的 JSON 备份导出/导入功能。
 
-## Run Locally
+## 本地开发与构建
 
-**Prerequisites:**  Node.js
+```bash
+# 1. 安装依赖
+npm install
 
+# 2. (可选) 复制环境变量模板并填入你的 Gemini API Key
+# 也可以跳过此步，启动后直接在网页右上角「设置」中填入 Key
+cp .env.example .env.local
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+# 3. 启动本地开发服务器
+npm run dev
+
+# 4. 运行单元测试
+npm test
+
+# 5. 类型检查与生产构建
+npm run build
+```
+
+## 静态部署
+
+本项目已配置相对路径打包 (`base: './'`)，运行 `npm run build` 后可直接将 `dist/` 目录部署至 **Vercel、Netlify、Cloudflare Pages 或 GitHub Pages**。

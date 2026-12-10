@@ -1,21 +1,136 @@
 // constants.ts
-// import { ActivityLevel } from './types'; // Removed ActivityLevel import as it's no longer used for calculations here
-import { Language } from './context/LanguageContext';
+import { ActivityLevel, MacroNutrients, MealType, NutritionGoal } from './types';
+import type { Language } from './context/LanguageContext';
 
-// Removed as activity level is no longer an input for initial profile
-// export const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
-//   [ActivityLevel.SEDENTARY]: 1.2, // Little to no exercise, desk job
-//   [ActivityLevel.LIGHTLY_ACTIVE]: 1.375, // Light exercise/sports 1-3 days/week
-//   [ActivityLevel.MODERATELY_ACTIVE]: 1.55, // Moderate exercise/sports 3-5 days/week
-//   [ActivityLevel.VERY_ACTIVE]: 1.725, // Hard exercise/sports 6-7 days a week
-//   [ActivityLevel.SUPER_ACTIVE]: 1.9, // Very hard exercise/physical job
-// };
-
-export const AI_LANGUAGE_INSTRUCTION: Record<Language, string> = {
-  en: "Respond in English.",
-  zh: "请用中文回答。",
+export const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
+  [ActivityLevel.SEDENTARY]: 1.2,
+  [ActivityLevel.LIGHTLY_ACTIVE]: 1.375,
+  [ActivityLevel.MODERATELY_ACTIVE]: 1.55,
+  [ActivityLevel.VERY_ACTIVE]: 1.725,
+  [ActivityLevel.SUPER_ACTIVE]: 1.9,
 };
 
-export const DEFAULT_ADVICE_PROMPT = `Based on a Basal Metabolic Rate (BMR) of {calories} calories, please provide general healthy eating advice. Include suggestions for macronutrient distribution (carbs, protein, fat) and examples of suitable foods for each meal. Focus on balanced nutrition and sustainable habits. {languageInstruction}`;
+// 目标热量调整值 (kcal)
+export const GOAL_CALORIE_DELTA: Record<NutritionGoal, number> = {
+  [NutritionGoal.LOSE_WEIGHT]: -500,
+  [NutritionGoal.MAINTAIN]: 0,
+  [NutritionGoal.GAIN_MUSCLE]: 300,
+};
 
-export const FOOD_IMAGE_ANALYSIS_PROMPT = `You are a highly knowledgeable food and nutrition expert. Based on the provided image of food, accurately estimate the total calorie count (a numerical value in kcal, e.g., 350), provide a brief evaluation of its healthiness, and offer scientific dietary advice. Your response MUST be a JSON object, wrapped in a markdown code block like this: \`\`\`json { "estimatedCalories": number | null, "evaluation": string, "advice": string } \`\`\`. If calorie estimation is not possible or the image does not clearly show food, set "estimatedCalories" to null and provide a helpful message in "evaluation" and "advice". {languageInstruction}`;
+// 按不同目标分配的三大营养素热量比例 (蛋白质 / 碳水 / 脂肪)
+export const GOAL_MACRO_RATIOS: Record<
+  NutritionGoal,
+  { protein: number; carbs: number; fat: number }
+> = {
+  [NutritionGoal.LOSE_WEIGHT]: { protein: 0.30, carbs: 0.40, fat: 0.30 },
+  [NutritionGoal.MAINTAIN]: { protein: 0.25, carbs: 0.45, fat: 0.30 },
+  [NutritionGoal.GAIN_MUSCLE]: { protein: 0.30, carbs: 0.50, fat: 0.20 },
+};
+
+export const AVAILABLE_GEMINI_MODELS = [
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (推荐 · 快速多模态)' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (深度分析)' },
+  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (兼容备选)' },
+] as const;
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+export const AI_LANGUAGE_INSTRUCTION: Record<Language, string> = {
+  en: 'Respond in clear, natural English.',
+  zh: '请使用自然、清晰、专业的简体中文回答。',
+};
+
+export interface QuickFoodPreset {
+  id: string;
+  nameZh: string;
+  nameEn: string;
+  portionZh: string;
+  portionEn: string;
+  calories: number;
+  macros: MacroNutrients;
+  defaultMeal: MealType;
+}
+
+// 常见食物快捷预设，方便无 API Key 或快速记录使用
+export const QUICK_FOOD_PRESETS: QuickFoodPreset[] = [
+  {
+    id: 'boiled-eggs',
+    nameZh: '水煮鸡蛋 (2个)',
+    nameEn: 'Boiled Eggs (2 large)',
+    portionZh: '约 100g',
+    portionEn: '~100g',
+    calories: 155,
+    macros: { protein: 13, carbs: 1, fat: 11 },
+    defaultMeal: MealType.BREAKFAST,
+  },
+  {
+    id: 'oatmeal-milk',
+    nameZh: '燕麦牛奶碗',
+    nameEn: 'Oatmeal with Milk',
+    portionZh: '燕麦50g + 牛奶250ml',
+    portionEn: '50g oats + 250ml milk',
+    calories: 340,
+    macros: { protein: 15, carbs: 46, fat: 10 },
+    defaultMeal: MealType.BREAKFAST,
+  },
+  {
+    id: 'chicken-salad',
+    nameZh: '香煎鸡胸肉沙拉',
+    nameEn: 'Grilled Chicken Breast Salad',
+    portionZh: '鸡胸150g + 时蔬',
+    portionEn: '150g chicken + greens',
+    calories: 320,
+    macros: { protein: 40, carbs: 14, fat: 11 },
+    defaultMeal: MealType.LUNCH,
+  },
+  {
+    id: 'rice-bowl',
+    nameZh: '杂粮米饭',
+    nameEn: 'Mixed Grain Rice',
+    portionZh: '1碗 (约180g)',
+    portionEn: '1 bowl (~180g)',
+    calories: 215,
+    macros: { protein: 5, carbs: 46, fat: 1 },
+    defaultMeal: MealType.LUNCH,
+  },
+  {
+    id: 'salmon-quinoa',
+    nameZh: '三文鱼藜麦饭',
+    nameEn: 'Salmon & Quinoa Bowl',
+    portionZh: '三文鱼150g + 藜麦120g',
+    portionEn: '150g salmon + 120g quinoa',
+    calories: 510,
+    macros: { protein: 38, carbs: 34, fat: 24 },
+    defaultMeal: MealType.DINNER,
+  },
+  {
+    id: 'greek-yogurt',
+    nameZh: '无糖希腊酸奶',
+    nameEn: 'Plain Greek Yogurt',
+    portionZh: '1杯 (150g)',
+    portionEn: '1 cup (150g)',
+    calories: 110,
+    macros: { protein: 15, carbs: 6, fat: 3 },
+    defaultMeal: MealType.SNACK,
+  },
+  {
+    id: 'latte-unsweetened',
+    nameZh: '无糖拿铁',
+    nameEn: 'Unsweetened Latte',
+    portionZh: '中杯 (350ml)',
+    portionEn: 'Medium (350ml)',
+    calories: 130,
+    macros: { protein: 7, carbs: 10, fat: 7 },
+    defaultMeal: MealType.SNACK,
+  },
+  {
+    id: 'banana',
+    nameZh: '香蕉',
+    nameEn: 'Banana',
+    portionZh: '1根中等大小',
+    portionEn: '1 medium',
+    calories: 105,
+    macros: { protein: 1, carbs: 27, fat: 0 },
+    defaultMeal: MealType.SNACK,
+  },
+];

@@ -1,135 +1,264 @@
 // services/geminiService.ts
-import { GoogleGenAI, GenerateContentResponse, Modality, Type } from "@google/genai";
-import { AI_LANGUAGE_INSTRUCTION, DEFAULT_ADVICE_PROMPT, FOOD_IMAGE_ANALYSIS_PROMPT } from '../constants';
-import { FoodImageAnalysisResult } from '../types';
-import { Language } from '../context/LanguageContext'; // Import Language type
+import { GoogleGenAI, Type } from '@google/genai';
+import { AI_LANGUAGE_INSTRUCTION, DEFAULT_GEMINI_MODEL } from '../constants';
+import {
+  ActivityLevel,
+  DailySummary,
+  FoodImageAnalysisResult,
+  NutritionGoal,
+  Profile,
+} from '../types';
+import { Language } from '../context/LanguageContext';
+import { getEffectiveApiKey, loadApiSettings } from './storageService';
+
+export class MissingApiKeyError extends Error {
+  constructor(language: Language) {
+    super(
+      language === 'zh'
+        ? '尚未配置 Gemini API Key，请点击右上角「设置」填入 API Key 后再试。'
+        : 'Gemini API Key is not configured. Please open Settings in the top-right corner to add your key.',
+    );
+    this.name = 'MissingApiKeyError';
+  }
+}
+
+const getClientAndModel = (language: Language) => {
+  const { apiKey } = getEffectiveApiKey();
+  if (!apiKey) {
+    throw new MissingApiKeyError(language);
+  }
+  const { modelName } = loadApiSettings();
+  const ai = new GoogleGenAI({ apiKey });
+  return { ai, modelName: modelName || DEFAULT_GEMINI_MODEL };
+};
+
+const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+  [ActivityLevel.SEDENTARY]: 'Sedentary (little or no exercise)',
+  [ActivityLevel.LIGHTLY_ACTIVE]: 'Lightly active (light exercise 1-3 days/week)',
+  [ActivityLevel.MODERATELY_ACTIVE]: 'Moderately active (moderate exercise 3-5 days/week)',
+  [ActivityLevel.VERY_ACTIVE]: 'Very active (hard exercise 6-7 days/week)',
+  [ActivityLevel.SUPER_ACTIVE]: 'Super active (intense physical job or 2x/day training)',
+};
+
+const GOAL_LABELS: Record<NutritionGoal, string> = {
+  [NutritionGoal.LOSE_WEIGHT]: 'Fat loss (moderate caloric deficit)',
+  [NutritionGoal.MAINTAIN]: 'Maintain weight & overall health',
+  [NutritionGoal.GAIN_MUSCLE]: 'Lean muscle gain (moderate caloric surplus)',
+};
 
 /**
- * Fetches nutrition advice from the Gemini API.
- * @param dailyCalories The user's estimated daily calorie needs.
- * @param userGoal A string describing the user's goal (e.g., "lose weight", "gain muscle").
- * @param dietaryPreferences A string describing any dietary preferences (e.g., "vegetarian", "low-carb").
- * @param language The desired response language for the AI.
- * @returns A promise that resolves to the generated nutrition advice text.
+ * 结合档案指标与今日实际摄入情况，生成个性化营养建议
  */
 export const getNutritionAdvice = async (
-  dailyCalories: number,
+  profile: Profile,
   userGoal: string,
   dietaryPreferences: string,
   language: Language,
+  todaySummary?: DailySummary | null,
 ): Promise<string> => {
+  const { ai, modelName } = getClientAndModel(language);
+
+  const todaySection =
+    todaySummary && todaySummary.count > 0
+      ? `\nToday's Logged Intake So Far (${todaySummary.date}, ${todaySummary.count} items):
+- Consumed Calories: ${todaySummary.calories} kcal (Remaining vs target: ${profile.dailyCalorieTarget - todaySummary.calories} kcal)
+- Consumed Macros: Protein ${todaySummary.macros.protein}g / ${profile.macroTargets.protein}g, Carbs ${todaySummary.macros.carbs}g / ${profile.macroTargets.carbs}g, Fat ${todaySummary.macros.fat}g / ${profile.macroTargets.fat}g
+Please specifically account for what has already been eaten today and recommend how to adjust the remaining meals.`
+      : `\nNo meals have been logged yet today. Provide a balanced full-day eating plan.`;
+
+  const prompt = `User Health Profile:
+- Gender: ${profile.gender}, Age: ${profile.age}, Height: ${profile.height} cm, Weight: ${profile.weight} kg
+- BMI: ${profile.bmi} (${profile.bmiCategory})
+- Activity Level: ${ACTIVITY_LABELS[profile.activityLevel]}
+- Primary Goal: ${GOAL_LABELS[profile.goal]}
+- BMR: ${profile.bmr} kcal | TDEE: ${profile.tdee} kcal | Recommended Daily Target: ${profile.dailyCalorieTarget} kcal
+- Daily Macro Targets: Protein ${profile.macroTargets.protein}g, Carbs ${profile.macroTargets.carbs}g, Fat ${profile.macroTargets.fat}g
+${todaySection}
+${userGoal.trim() ? `\nSpecific User Request / Goal: ${userGoal.trim()}` : ''}
+${dietaryPreferences.trim() ? `\nDietary Preferences / Restrictions: ${dietaryPreferences.trim()}` : ''}
+
+Please provide a clear, structured, actionable nutrition plan using Markdown headings and bullet points:
+1. Quick assessment of current targets (and today's remaining budget if provided)
+2. Practical meal suggestions (with rough portions and macro highlights)
+3. 2-3 sustainable daily habits or hydration/protein tips.
+${AI_LANGUAGE_INSTRUCTION[language]}`;
+
   try {
-    // CRITICAL: Create a new GoogleGenAI instance right before making an API call.
-    // This ensures it uses the most up-to-date API key from the environment.
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-    const modelName = 'gemini-2.5-flash';
-
-    let prompt = DEFAULT_ADVICE_PROMPT
-      .replace('{calories}', dailyCalories.toString())
-      .replace('{languageInstruction}', AI_LANGUAGE_INSTRUCTION[language]);
-
-    if (userGoal) {
-      prompt += ` My specific goal is to ${userGoal}.`;
-    }
-    if (dietaryPreferences) {
-      prompt += ` I have the following dietary preferences/restrictions: ${dietaryPreferences}.`;
-    }
-    prompt += ` Please provide detailed and actionable advice.`;
-
-    const response: GenerateContentResponse = await ai.models.generateContent({
+    const response = await ai.models.generateContent({
       model: modelName,
       contents: prompt,
       config: {
-        systemInstruction: `You are a highly knowledgeable and friendly nutrition expert. Provide clear, comprehensive, and encouraging advice on healthy eating, tailored to the user's calorie needs, goals, and preferences. Always prioritize health and sustainability. ${AI_LANGUAGE_INSTRUCTION[language]}`,
+        systemInstruction: `You are a certified, encouraging, evidence-based registered dietitian and sports nutritionist. Keep recommendations realistic, delicious, and sustainable. Avoid extreme diets. ${AI_LANGUAGE_INSTRUCTION[language]}`,
         temperature: 0.7,
         topP: 0.95,
-        topK: 64,
       },
     });
 
     if (response && response.text) {
       return response.text;
-    } else {
-      console.error("Gemini API response did not contain text.", response);
-      throw new Error("Failed to get nutrition advice: Empty response from AI.");
     }
+    throw new Error(
+      language === 'zh'
+        ? 'AI 返回了空内容，请稍后重试。'
+        : 'AI returned an empty response. Please try again.',
+    );
   } catch (error) {
-    console.error("Error fetching nutrition advice from Gemini API:", error);
-    if (error instanceof Error && error.message.includes("Requested entity was not found.")) {
-      // This is a specific error often related to API key issues.
-      // The calling component will handle prompting the user to re-select their key.
-      throw new Error("Requested entity was not found. Please ensure your API key is correctly configured.");
-    }
-    throw new Error(`Failed to get nutrition advice: ${error instanceof Error ? error.message : String(error)}`);
+    if (error instanceof MissingApiKeyError) throw error;
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      language === 'zh'
+        ? `获取营养建议失败：${msg}`
+        : `Failed to get nutrition advice: ${msg}`,
+    );
   }
 };
 
 /**
- * Analyzes a food image to estimate calories and provide nutrition advice using the Gemini API.
- * @param base64Image The base64 encoded string of the food image.
- * @param mimeType The MIME type of the image (e.g., 'image/jpeg', 'image/png').
- * @param language The desired response language for the AI.
- * @returns A promise that resolves to the structured FoodImageAnalysisResult.
+ * 使用标准多模态模型 + 严格 JSON Schema 分析食物图片
  */
 export const analyzeFoodImage = async (
   base64Image: string,
   mimeType: string,
   language: Language,
 ): Promise<FoodImageAnalysisResult> => {
+  const { ai, modelName } = getClientAndModel(language);
+
+  const prompt = `Analyze this image as a professional nutritionist.
+1. Determine whether the image clearly shows food or beverages ("isFood": boolean).
+2. Identify the dish or food items ("foodName") and estimate the visible portion ("portionDescription").
+3. Estimate total calories in kcal ("estimatedCalories") and macronutrients in grams: "protein", "carbs", "fat".
+4. Give a "healthScore" from 1 to 10 (10 = very nutritious & balanced).
+5. Provide a concise "evaluation" of nutritional balance and actionable "advice" (e.g., what to pair with it or portion tips).
+If the image does NOT show food, set "isFood" to false, "estimatedCalories" to 0, macros to 0, "healthScore" to 0, and explain gently in "evaluation" and "advice".
+${AI_LANGUAGE_INSTRUCTION[language]}`;
+
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-    const modelName = 'gemini-2.5-flash-image'; // This model does not support JSON responseMimeType/responseSchema
-
-    const imagePart = {
-      inlineData: {
-        mimeType: mimeType,
-        data: base64Image,
-      },
-    };
-    const textPart = {
-      text: FOOD_IMAGE_ANALYSIS_PROMPT.replace('{languageInstruction}', AI_LANGUAGE_INSTRUCTION[language]), // The prompt will now guide for JSON output and language
-    };
-
-    const response: GenerateContentResponse = await ai.models.generateContent({
+    const response = await ai.models.generateContent({
       model: modelName,
-      contents: { parts: [imagePart, textPart] },
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType,
+              data: base64Image,
+            },
+          },
+          { text: prompt },
+        ],
+      },
       config: {
-        // Removed responseMimeType: "application/json",
-        // Removed responseSchema, as this model does not support it directly via config.
-        // Instead, the prompt will instruct the model to generate JSON as text.
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            isFood: { type: Type.BOOLEAN },
+            foodName: { type: Type.STRING },
+            portionDescription: { type: Type.STRING },
+            estimatedCalories: { type: Type.NUMBER },
+            protein: { type: Type.NUMBER },
+            carbs: { type: Type.NUMBER },
+            fat: { type: Type.NUMBER },
+            healthScore: { type: Type.NUMBER },
+            evaluation: { type: Type.STRING },
+            advice: { type: Type.STRING },
+          },
+          required: [
+            'isFood',
+            'foodName',
+            'portionDescription',
+            'estimatedCalories',
+            'protein',
+            'carbs',
+            'fat',
+            'healthScore',
+            'evaluation',
+            'advice',
+          ],
+        },
+        temperature: 0.3,
       },
     });
 
-    if (response && response.text) {
-      let jsonStr = response.text.trim();
-      // Attempt to extract JSON from markdown code block if present
-      const jsonMatch = jsonStr.match(/```json\n([\s\S]*?)\n```/);
-      if (jsonMatch && jsonMatch[1]) {
-        jsonStr = jsonMatch[1].trim();
-      }
-      
-      try {
-        const result: FoodImageAnalysisResult = JSON.parse(jsonStr);
-        return result;
-      } catch (jsonError) {
-        console.error("Failed to parse Gemini API JSON response:", jsonError, "Raw response text:", response.text);
-        // If parsing fails, provide a default error structure
-        // This is important for graceful degradation and user feedback
-        return {
-          estimatedCalories: null,
-          evaluation: `AI response format was unexpected. Please try with a clearer food image or a different prompt. (${AI_LANGUAGE_INSTRUCTION[language]})`,
-          advice: `Ensure the image is clear and depicts food items. The AI might not have returned a valid JSON structure. (${AI_LANGUAGE_INSTRUCTION[language]})`
-        };
-      }
-    } else {
-      console.error("Gemini API response did not contain text for image analysis.", response);
-      throw new Error("Failed to analyze image: Empty or invalid response from AI.");
+    if (!response?.text) {
+      throw new Error(
+        language === 'zh'
+          ? 'AI 未返回分析结果，请重试。'
+          : 'AI returned an empty response for this image.',
+      );
     }
+
+    let rawText = response.text.trim();
+    const fenceMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenceMatch?.[1]) {
+      rawText = fenceMatch[1].trim();
+    }
+
+    const parsed = JSON.parse(rawText) as {
+      isFood?: boolean;
+      foodName?: string;
+      portionDescription?: string;
+      estimatedCalories?: number;
+      protein?: number;
+      carbs?: number;
+      fat?: number;
+      healthScore?: number;
+      evaluation?: string;
+      advice?: string;
+    };
+
+    const isFood = Boolean(parsed.isFood);
+    const clampNum = (v: unknown, min = 0, max = 10000) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : 0;
+    };
+
+    return {
+      isFood,
+      foodName:
+        parsed.foodName?.trim() ||
+        (language === 'zh' ? '未识别食物' : 'Unidentified Food'),
+      portionDescription: parsed.portionDescription?.trim() || '',
+      estimatedCalories: isFood ? clampNum(parsed.estimatedCalories) : null,
+      macros: {
+        protein: isFood ? clampNum(parsed.protein, 0, 500) : 0,
+        carbs: isFood ? clampNum(parsed.carbs, 0, 1000) : 0,
+        fat: isFood ? clampNum(parsed.fat, 0, 500) : 0,
+      },
+      healthScore: isFood ? clampNum(parsed.healthScore, 1, 10) : null,
+      evaluation: parsed.evaluation?.trim() || '',
+      advice: parsed.advice?.trim() || '',
+    };
   } catch (error) {
-    console.error("Error analyzing food image with Gemini API:", error);
-    if (error instanceof Error && error.message.includes("Requested entity was not found.")) {
-      throw new Error("Requested entity was not found. Please ensure your API key is correctly configured.");
-    }
-    throw new Error(`Failed to analyze food image: ${error instanceof Error ? error.message : String(error)}`);
+    if (error instanceof MissingApiKeyError) throw error;
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      language === 'zh'
+        ? `图片分析失败：${msg}`
+        : `Failed to analyze food image: ${msg}`,
+    );
   }
+};
+
+/**
+ * 测试当前 API Key 与选定模型是否连通
+ */
+export const testApiConnection = async (
+  apiKey: string,
+  modelName: string,
+  language: Language,
+): Promise<boolean> => {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) {
+    throw new MissingApiKeyError(language);
+  }
+  const ai = new GoogleGenAI({ apiKey: trimmedKey });
+  const response = await ai.models.generateContent({
+    model: modelName || DEFAULT_GEMINI_MODEL,
+    contents: 'Reply with OK only.',
+    config: {
+      maxOutputTokens: 16,
+      temperature: 0,
+    },
+  });
+  return Boolean(response?.text);
 };

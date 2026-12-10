@@ -1,30 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Calorie & Nutrition Helper</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-<script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react-dom/client": "https://aistudiocdn.com/react-dom@^19.2.0/client",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.29.1",
-    "marked": "https://aistudiocdn.com/marked@^17.0.0",
-    "esbuild": "https://aistudiocdn.com/esbuild@^0.27.0",
-    "fs/": "https://aistudiocdn.com/fs@^0.0.1-security/",
-    "path": "https://aistudiocdn.com/path@^0.12.7"
-  }
-}
-</script>
-<link rel="stylesheet" href="/index.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="个人热量、宏量营养素与 AI 拍食营养追踪助手" />
+  <title>NutriPulse · 健康生活与营养助手</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
-<body class="bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center min-h-screen p-4">
-    <div id="root" class="w-full max-w-5xl"></div>
-    <script type="module" src="/index.tsx"></script>
+<body class="bg-[#F4F8F6] text-slate-800 antialiased selection:bg-emerald-200 selection:text-emerald-900">
+  <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
 </body>
 </html>

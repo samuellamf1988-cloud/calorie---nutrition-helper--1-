@@ -1,176 +1,201 @@
 // components/ProfileManager.tsx
-import React, { useState, useEffect, useCallback } from 'react';
-import { Profile } from '../types';
+import React, { useState } from 'react';
+import { NutritionGoal, Profile } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import ProfileForm from './ProfileForm'; // Use the new ProfileForm
+import ProfileForm from './ProfileForm';
+import { Plus, Pencil, Trash2, Check, Flame, UserCheck } from 'lucide-react';
 
 interface ProfileManagerProps {
-  onProfileSelect: (profile: Profile | null) => void;
-  selectedProfile: Profile | null;
+  profiles: Profile[];
+  activeProfile: Profile | null;
+  onSelectProfile: (profileId: string) => void;
+  onSaveProfile: (profile: Profile) => void;
+  onDeleteProfile: (profileId: string) => void;
 }
 
-const ProfileManager: React.FC<ProfileManagerProps> = ({ onProfileSelect, selectedProfile }) => {
+const ProfileManager: React.FC<ProfileManagerProps> = ({
+  profiles,
+  activeProfile,
+  onSelectProfile,
+  onSaveProfile,
+  onDeleteProfile,
+}) => {
   const { translations } = useLanguage();
-  const [profiles, setProfiles] = useState<Profile[]>(() => {
-    try {
-      const storedProfiles = localStorage.getItem('userProfiles');
-      return storedProfiles ? JSON.parse(storedProfiles) : [];
-    } catch (e) {
-      console.error("Failed to parse user profiles from localStorage", e);
-      return [];
-    }
-  });
-  const [showProfileForm, setShowProfileForm] = useState<boolean>(false);
+  const [showForm, setShowForm] = useState<boolean>(profiles.length === 0);
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // Update localStorage whenever profiles change
-  useEffect(() => {
-    localStorage.setItem('userProfiles', JSON.stringify(profiles));
-  }, [profiles]);
+  const goalBadgeMap: Record<NutritionGoal, { label: string; cls: string }> = {
+    [NutritionGoal.LOSE_WEIGHT]: {
+      label: translations.goalLoseWeight,
+      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    },
+    [NutritionGoal.MAINTAIN]: {
+      label: translations.goalMaintain,
+      cls: 'bg-sky-50 text-sky-700 border-sky-200',
+    },
+    [NutritionGoal.GAIN_MUSCLE]: {
+      label: translations.goalGainMuscle,
+      cls: 'bg-amber-50 text-amber-700 border-amber-200',
+    },
+  };
 
-  const handleAddOrUpdateProfile = useCallback((newProfile: Profile) => {
-    setIsLoading(true);
-    setProfiles(prevProfiles => {
-      const existingIndex = prevProfiles.findIndex(p => p.id === newProfile.id);
-      if (existingIndex > -1) {
-        // Update existing profile
-        const updatedProfiles = [...prevProfiles];
-        updatedProfiles[existingIndex] = newProfile;
-        // If the updated profile was the selected one, re-select it
-        if (selectedProfile && selectedProfile.id === newProfile.id) {
-          onProfileSelect(newProfile);
-        }
-        return updatedProfiles;
-      } else {
-        // Add new profile
-        const updatedProfiles = [...prevProfiles, newProfile];
-        // Automatically select the new profile
-        onProfileSelect(newProfile);
-        return updatedProfiles;
-      }
-    });
-    setShowProfileForm(false);
+  const handleFormSubmit = (profile: Profile) => {
+    onSaveProfile(profile);
+    setShowForm(false);
     setEditingProfile(null);
-    setIsLoading(false);
-  }, [onProfileSelect, selectedProfile]);
+  };
 
-  const handleDeleteProfile = useCallback((profileId: string, profileName: string) => {
-    if (window.confirm(translations.confirmDeleteProfile.replace('{profileName}', profileName))) {
-      setProfiles(prevProfiles => {
-        const updatedProfiles = prevProfiles.filter(p => p.id !== profileId);
-        // If the deleted profile was the selected one, deselect it
-        if (selectedProfile && selectedProfile.id === profileId) {
-          onProfileSelect(null);
-        }
-        return updatedProfiles;
-      });
+  const handleDelete = (profile: Profile) => {
+    const confirmed = window.confirm(
+      translations.confirmDeleteProfile.replace('{profileName}', profile.name),
+    );
+    if (confirmed) {
+      onDeleteProfile(profile.id);
     }
-  }, [onProfileSelect, selectedProfile, translations]);
-
-  const startCreateProfile = useCallback(() => {
-    if (profiles.length >= 3) {
-      alert(translations.maxProfilesReached);
-      return;
-    }
-    setEditingProfile(null);
-    setShowProfileForm(true);
-  }, [profiles.length, translations]);
-
-  const startEditProfile = useCallback((profile: Profile) => {
-    setEditingProfile(profile);
-    setShowProfileForm(true);
-  }, []);
-
-  const cancelForm = useCallback(() => {
-    setShowProfileForm(false);
-    setEditingProfile(null);
-  }, []);
+  };
 
   return (
-    <div className="p-6 bg-white rounded-lg shadow-md mb-8 w-full max-w-lg" role="region" aria-labelledby="profile-manager-title">
-      <h2 id="profile-manager-title" className="text-2xl font-bold text-gray-800 mb-6 text-center">{translations.profileManagerTitle}</h2>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold text-slate-900">{translations.profileManagerTitle}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translations.profileManagerSubtitle}</p>
+        </div>
+        {!showForm && (
+          <button
+            onClick={() => {
+              setEditingProfile(null);
+              setShowForm(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition cursor-pointer shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            {translations.createNewProfile}
+          </button>
+        )}
+      </div>
 
-      {showProfileForm ? (
-        <ProfileForm
-          initialProfile={editingProfile}
-          onSubmit={handleAddOrUpdateProfile}
-          onCancel={cancelForm}
-          isLoading={isLoading}
-        />
+      {showForm ? (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
+          <h3 className="text-lg font-bold text-slate-900 mb-5">
+            {editingProfile ? translations.updateProfile : translations.addProfile}
+          </h3>
+          <ProfileForm
+            initialProfile={editingProfile}
+            onSubmit={handleFormSubmit}
+            onCancel={() => {
+              setShowForm(false);
+              setEditingProfile(null);
+            }}
+            showCancel={profiles.length > 0}
+          />
+        </div>
       ) : (
-        <>
-          {profiles.length > 0 && (
-            <div className="space-y-4 mb-6">
-              {profiles.map(profile => (
-                <div key={profile.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-md border border-gray-200">
-                  <div className="flex-1 mr-4">
-                    <p className="font-semibold text-gray-800">{profile.name}</p>
-                    <p className="text-sm text-gray-600">
-                      {profile.age} {translations.age}, {profile.height}cm, {profile.weight}kg
-                    </p>
-                  </div>
-                  <div className="flex space-x-2">
-                    <button
-                      onClick={() => startEditProfile(profile)}
-                      className="p-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 transition duration-300"
-                      aria-label={`Edit ${profile.name}`}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {profiles.map((profile) => {
+            const isActive = activeProfile?.id === profile.id;
+            const badge = goalBadgeMap[profile.goal];
+            return (
+              <div
+                key={profile.id}
+                className={`rounded-3xl p-5 bg-white border transition shadow-xs ${
+                  isActive
+                    ? 'border-emerald-400 ring-2 ring-emerald-500/15'
+                    : 'border-slate-100 hover:border-slate-200'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`h-11 w-11 rounded-2xl flex items-center justify-center font-extrabold text-base shrink-0 ${
+                        isActive
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.38-2.829-2.828z" />
-                      </svg>
-                    </button>
+                      {profile.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-slate-900 truncate">{profile.name}</h3>
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${badge.cls}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {profile.age} · {profile.height}cm · {profile.weight}kg · BMI {profile.bmi}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => {
-                        if (selectedProfile?.id === profile.id) {
-                          onProfileSelect(null); // Deselect if already active
-                        } else {
-                          onProfileSelect(profile); // Select if not active
-                        }
+                        setEditingProfile(profile);
+                        setShowForm(true);
                       }}
-                      className={`px-3 py-2 rounded-md font-semibold transition duration-300 ${
-                        selectedProfile?.id === profile.id
-                          ? 'bg-green-600 text-white' // Style for active
-                          : 'bg-blue-500 text-white hover:bg-blue-600' // Style for inactive
-                      }`}
-                      aria-label={
-                        selectedProfile?.id === profile.id
-                          ? translations.deselectProfileLabel.replace('{profileName}', profile.name)
-                          : translations.selectProfileLabel.replace('{profileName}', profile.name)
-                      }
+                      className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      aria-label={`${translations.edit} ${profile.name}`}
                     >
-                      {selectedProfile?.id === profile.id ? '✓' : translations.selectProfile}
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => handleDeleteProfile(profile.id, profile.name)}
-                      className="p-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition duration-300"
-                      aria-label={`Delete ${profile.name}`}
+                      onClick={() => handleDelete(profile)}
+                      className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      aria-label={`${translations.delete} ${profile.name}`}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 11-2 0v6a1 1 0 112 0V8z" clipRule="evenodd" />
-                      </svg>
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
 
-          {selectedProfile && (
-            <p className="text-center text-lg text-gray-700 mb-4">
-              {translations.activeProfile} <span className="font-bold text-blue-600">{selectedProfile.name}</span>
-            </p>
-          )}
+                {/* Metrics Strip */}
+                <div className="grid grid-cols-3 gap-2 my-4 text-center">
+                  <div className="bg-slate-50 rounded-xl py-2 px-1">
+                    <div className="text-[11px] text-slate-400">{translations.bmrShort}</div>
+                    <div className="font-bold text-slate-800 text-sm">{profile.bmr}</div>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl py-2 px-1">
+                    <div className="text-[11px] text-slate-400">{translations.tdeeShort}</div>
+                    <div className="font-bold text-slate-800 text-sm">{profile.tdee}</div>
+                  </div>
+                  <div className="bg-emerald-50 rounded-xl py-2 px-1">
+                    <div className="text-[11px] text-emerald-600 font-medium">{translations.dailyTarget}</div>
+                    <div className="font-extrabold text-emerald-700 text-sm flex items-center justify-center gap-0.5">
+                      <Flame className="h-3.5 w-3.5" />
+                      {profile.dailyCalorieTarget}
+                    </div>
+                  </div>
+                </div>
 
-          <button
-            onClick={startCreateProfile}
-            className="w-full bg-green-600 text-white py-3 rounded-md font-semibold hover:bg-green-700 transition duration-300"
-            disabled={profiles.length >= 3}
-            aria-label={translations.createNewProfile}
-          >
-            {translations.createNewProfile}
-          </button>
-        </>
+                {/* Macros & Select button */}
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                  <div className="flex items-center gap-2.5 text-xs text-slate-500">
+                    <span>P {profile.macroTargets.protein}g</span>
+                    <span>C {profile.macroTargets.carbs}g</span>
+                    <span>F {profile.macroTargets.fat}g</span>
+                  </div>
+                  {isActive ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl">
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {translations.currentActive}
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => onSelectProfile(profile.id)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-emerald-600 hover:text-white px-3 py-1.5 rounded-xl transition cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {translations.selectProfile}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

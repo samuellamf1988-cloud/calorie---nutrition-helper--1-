@@ -1,122 +1,294 @@
 // components/NutritionAdvisor.tsx
 import React, { useState, useCallback } from 'react';
-import { getNutritionAdvice } from '../services/geminiService';
+import {
+  Sparkles,
+  Copy,
+  Check,
+  History,
+  Trash2,
+  AlertCircle,
+  KeyRound,
+  CheckSquare,
+  Square,
+} from 'lucide-react';
+import { getNutritionAdvice, MissingApiKeyError } from '../services/geminiService';
+import { renderSafeMarkdown } from '../services/markdownService';
 import LoadingSpinner from './LoadingSpinner';
-import { marked } from 'marked'; // For rendering markdown
 import { useLanguage } from '../context/LanguageContext';
+import { AdviceHistoryItem, DailySummary, Profile } from '../types';
 
 interface NutritionAdvisorProps {
-  bmr: number | null; // Changed from dailyCalories to bmr
+  profile: Profile;
+  todaySummary: DailySummary;
+  history: AdviceHistoryItem[];
+  onSaveAdvice: (item: AdviceHistoryItem) => void;
+  onDeleteAdvice: (id: string) => void;
+  onOpenSettings: () => void;
 }
 
-const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({ bmr }) => {
-  const { translations, language } = useLanguage(); // Get language
+const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
+  profile,
+  todaySummary,
+  history,
+  onSaveAdvice,
+  onDeleteAdvice,
+  onOpenSettings,
+}) => {
+  const { translations, language } = useLanguage();
   const [userGoal, setUserGoal] = useState<string>('');
   const [dietaryPreferences, setDietaryPreferences] = useState<string>('');
+  const [includeToday, setIncludeToday] = useState<boolean>(true);
   const [advice, setAdvice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isMissingKey, setIsMissingKey] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
 
-  const fetchAdvice = useCallback(async () => {
-    if (bmr === null) {
-      setError(translations.advicePlaceholder);
-      return;
-    }
+  const profileHistory = history.filter((item) => item.profileId === profile.id);
 
+  const appendChip = (current: string, chip: string, setter: (v: string) => void) => {
+    if (current.includes(chip)) return;
+    const sep = current.trim() ? (language === 'zh' ? '、' : ', ') : '';
+    setter(`${current.trim()}${sep}${chip}`);
+  };
+
+  const handleFetchAdvice = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setIsMissingKey(false);
     setAdvice(null);
     try {
-      const generatedAdvice = await getNutritionAdvice(bmr, userGoal, dietaryPreferences, language); // Pass bmr and language
-      setAdvice(generatedAdvice);
-    } catch (err: any) {
-      console.error("Failed to fetch nutrition advice:", err);
-      let errorMessage = translations.failedToFetchAdvice;
-      if (err instanceof Error && err.message.includes("Requested entity was not found.")) {
-        errorMessage = translations.alertApiIssue;
-        await (window as any).aistudio.openSelectKey(); // Prompt user to select key only on this specific error
-      } else if (err.message) {
-        errorMessage = err.message;
+      const generated = await getNutritionAdvice(
+        profile,
+        userGoal,
+        dietaryPreferences,
+        language,
+        includeToday ? todaySummary : null,
+      );
+      setAdvice(generated);
+      onSaveAdvice({
+        id: `adv_${Date.now()}`,
+        profileId: profile.id,
+        createdAt: new Date().toISOString(),
+        goal: userGoal.trim(),
+        preferences: dietaryPreferences.trim(),
+        includedTodaySummary: includeToday && todaySummary.count > 0,
+        content: generated,
+      });
+    } catch (err) {
+      if (err instanceof MissingApiKeyError) {
+        setIsMissingKey(true);
       }
-      setError(errorMessage);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsLoading(false);
     }
-  }, [bmr, userGoal, dietaryPreferences, translations, language]); // Add language to dependencies
+  }, [profile, userGoal, dietaryPreferences, language, includeToday, todaySummary, onSaveAdvice]);
 
-  // Helper to render markdown safely
-  const renderMarkdown = (markdownText: string) => {
-    return { __html: marked.parse(markdownText) };
+  const handleCopy = async () => {
+    if (!advice) return;
+    try {
+      await navigator.clipboard.writeText(advice);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
-  const isProfileSelected = bmr !== null;
-
   return (
-    <div className="p-6 bg-white rounded-lg shadow-md w-full max-w-lg" role="region" aria-labelledby="nutrition-advisor-title">
-      <h2 id="nutrition-advisor-title" className="text-2xl font-bold text-gray-800 mb-2 text-center">{translations.nutritionAdvisor}</h2>
-      <p className="text-center text-gray-700 text-sm mb-4">{translations.nutritionAdvisorSubtitle}</p>
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-extrabold text-slate-900">
+          {translations.nutritionAdvisorTitle}
+        </h2>
+        <p className="text-sm text-slate-500 mt-1">{translations.nutritionAdvisorSubtitle}</p>
+      </div>
 
-      {!isProfileSelected ? (
-        <p className="text-center text-lg text-gray-700 mb-4">
-          {translations.calculateCaloriesFirst}
-        </p>
-      ) : (
-        <>
-          <p className="text-center text-lg text-gray-700 mb-4">
-            {translations.dailyCalorieNeedIs} <span className="font-bold text-blue-600">{Math.round(bmr)} kcal</span>
-          </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Request Form */}
+        <div className="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 space-y-5">
+          {/* Context Toggle */}
+          <button
+            type="button"
+            onClick={() => setIncludeToday((v) => !v)}
+            className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+              includeToday
+                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                : 'bg-slate-50 border-slate-200 text-slate-600'
+            }`}
+          >
+            {includeToday ? (
+              <CheckSquare className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <Square className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
+            )}
+            <span className="text-xs font-medium leading-relaxed">
+              {translations.includeTodayDataLabel
+                .replace('{consumed}', String(todaySummary.calories))
+                .replace('{target}', String(profile.dailyCalorieTarget))}
+            </span>
+          </button>
 
-          <div className="mb-4">
-            <label htmlFor="userGoal" className="block text-gray-700 text-sm font-semibold mb-2">
+          {/* Goal Input + Quick Chips */}
+          <div>
+            <label htmlFor="advisorGoal" className="block text-sm font-semibold text-slate-700 mb-1.5">
               {translations.yourGoal}
             </label>
             <input
+              id="advisorGoal"
               type="text"
-              id="userGoal"
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={userGoal}
               onChange={(e) => setUserGoal(e.target.value)}
               placeholder={translations.goalPlaceholder}
-              aria-label={translations.yourGoal}
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm transition"
             />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {translations.quickGoalChips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => appendChip(userGoal, chip, setUserGoal)}
+                  className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="mb-6">
-            <label htmlFor="dietaryPreferences" className="block text-gray-700 text-sm font-semibold mb-2">
+          {/* Dietary Preferences + Quick Chips */}
+          <div>
+            <label htmlFor="advisorPref" className="block text-sm font-semibold text-slate-700 mb-1.5">
               {translations.dietaryPreferences}
             </label>
             <textarea
-              id="dietaryPreferences"
+              id="advisorPref"
               rows={3}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
               value={dietaryPreferences}
               onChange={(e) => setDietaryPreferences(e.target.value)}
               placeholder={translations.dietaryPlaceholder}
-              aria-label={translations.dietaryPreferences}
-            ></textarea>
+              className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm resize-y transition"
+            />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {translations.quickPrefChips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => appendChip(dietaryPreferences, chip, setDietaryPreferences)}
+                  className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button
-            onClick={fetchAdvice}
-            className={`w-full bg-green-600 text-white py-3 rounded-md font-semibold hover:bg-green-700 transition duration-300 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            type="button"
+            onClick={handleFetchAdvice}
             disabled={isLoading}
-            aria-label={isLoading ? translations.gettingAdvice : translations.getAdvice}
+            className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 shadow-sm shadow-emerald-600/20 transition cursor-pointer"
           >
+            <Sparkles className="h-4 w-4" />
             {isLoading ? translations.gettingAdvice : translations.getAdvice}
           </button>
-        </>
-      )}
 
-      {error && <p className="text-red-600 mt-4 text-center" role="alert">{error}</p>}
-
-      {isLoading && <LoadingSpinner />}
-
-      {advice && (
-        <div className="mt-8 p-6 bg-gray-50 rounded-lg border border-gray-200" role="complementary" aria-labelledby="personalized-advice-title">
-          <h3 id="personalized-advice-title" className="text-xl font-bold text-gray-800 mb-4">{translations.personalizedAdvice}</h3>
-          <div className="prose max-w-none text-gray-700" dangerouslySetInnerHTML={renderMarkdown(advice)} />
+          {/* Advice History */}
+          {profileHistory.length > 0 && (
+            <div className="pt-4 border-t border-slate-100">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-2.5">
+                <History className="h-3.5 w-3.5" />
+                {translations.adviceHistoryTitle}
+              </h3>
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {profileHistory.slice(0, 6).map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50/40 border border-slate-100 transition"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAdvice(item.content)}
+                      className="text-left min-w-0 flex-1 cursor-pointer"
+                    >
+                      <p className="text-xs font-semibold text-slate-700 truncate">
+                        {item.goal || translations.personalizedAdvice}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {new Date(item.createdAt).toLocaleString()}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteAdvice(item.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      aria-label={translations.deleteHistoryItem}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Right: Advice Output */}
+        <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 shadow-xs border border-slate-100 min-h-[380px]">
+          {isLoading ? (
+            <div className="h-72 flex items-center justify-center">
+              <LoadingSpinner label={translations.gettingAdvice} />
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-6 text-center space-y-3">
+              <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />
+              <p className="text-sm font-medium text-rose-700">{error}</p>
+              {isMissingKey && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {translations.openApiSettings}
+                </button>
+              )}
+            </div>
+          ) : advice ? (
+            <div>
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-emerald-600" />
+                  {translations.personalizedAdvice}
+                </h3>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-semibold transition cursor-pointer"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? translations.copied : translations.copy}
+                </button>
+              </div>
+              <div
+                className="markdown-body"
+                dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(advice) }}
+              />
+            </div>
+          ) : (
+            <div className="h-72 flex flex-col items-center justify-center text-center px-6">
+              <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
+                <Sparkles className="h-7 w-7" />
+              </div>
+              <p className="font-bold text-slate-700">{translations.nutritionAdvisorTitle}</p>
+              <p className="text-sm text-slate-400 mt-1.5 max-w-md leading-relaxed">
+                {translations.nutritionAdvisorSubtitle}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

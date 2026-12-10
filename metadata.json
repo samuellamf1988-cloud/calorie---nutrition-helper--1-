@@ -1,6 +1,6 @@
 {
-  "name": "Calorie & Nutrition Helper",
-  "description": "Calculate daily calorie needs and get personalized healthy eating advice using the Gemini API.",
+  "name": "NutriPulse · Calorie & Nutrition Helper v2",
+  "description": "Personal calorie, macro, and AI food tracking workbench powered by Gemini API.",
   "requestFramePermissions": [
     "camera"
   ]

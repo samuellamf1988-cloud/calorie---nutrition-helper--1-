@@ -1,16 +1,18 @@
 // context/LanguageContext.tsx
-import React, { createContext, useState, useContext, ReactNode } from 'react';
-import { en } from '../locales/en';
+import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
 import { zh } from '../locales/zh';
+import { en } from '../locales/en';
 
 export type Language = 'en' | 'zh';
-type Translations = typeof en; // Type all translations based on the English one
+export type Translations = typeof zh;
 
 interface LanguageContextType {
   language: Language;
   translations: Translations;
   setLanguage: (lang: Language) => void;
 }
+
+const LANG_STORAGE_KEY = 'nutripulse_language';
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
@@ -19,8 +21,29 @@ interface LanguageProviderProps {
 }
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
-  // Initialize default language to Chinese as requested
-  const [language, setLanguage] = useState<Language>('zh'); 
+  const [language, setLanguageState] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'en' || saved === 'zh') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'zh';
+  });
+
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+  }, [language]);
+
   const translations = language === 'en' ? en : zh;
 
   return (
@@ -30,7 +53,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   );
 };
 
-export const useLanguage = () => {
+export const useLanguage = (): LanguageContextType => {
   const context = useContext(LanguageContext);
   if (context === undefined) {
     throw new Error('useLanguage must be used within a LanguageProvider');

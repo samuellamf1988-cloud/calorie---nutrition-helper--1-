@@ -1,5 +1,6 @@
 // components/NumberSpinnerInput.tsx
-import React, { useCallback, useState, useEffect } from 'react'; // Added useState, useEffect
+import React, { useCallback, useState, useEffect } from 'react';
+import { Minus, Plus } from 'lucide-react';
 
 interface NumberSpinnerInputProps {
   id: string;
@@ -9,6 +10,8 @@ interface NumberSpinnerInputProps {
   min?: number;
   max?: number;
   step?: number;
+  allowDecimal?: boolean;
+  unit?: string;
   ariaLabel?: string;
   className?: string;
 }
@@ -21,97 +24,102 @@ const NumberSpinnerInput: React.FC<NumberSpinnerInputProps> = ({
   min = 0,
   max = Infinity,
   step = 1,
+  allowDecimal = false,
+  unit,
   ariaLabel,
   className = '',
 }) => {
-  const [displayValue, setDisplayValue] = useState<string>(value.toString()); // Internal state for user input text
+  const [displayValue, setDisplayValue] = useState<string>(String(value));
 
-  // Effect to sync internal displayValue with external value prop
   useEffect(() => {
-    // Only update if the external value is different from what's currently being displayed
-    // or if the internal displayValue is empty/invalid (e.g., after blur cleanup)
-    if (parseFloat(displayValue) !== value || isNaN(parseFloat(displayValue))) {
-      setDisplayValue(value.toString());
+    const parsed = parseFloat(displayValue);
+    if (parsed !== value || Number.isNaN(parsed)) {
+      setDisplayValue(String(value));
     }
-  }, [value]); // Depend on external value
+  }, [value]);
 
-  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    // Update internal state directly as user types
-    setDisplayValue(e.target.value);
-  }, []);
+  const clampAndRound = useCallback(
+    (num: number) => {
+      const clamped = Math.max(min, Math.min(max, num));
+      return allowDecimal ? Number(clamped.toFixed(1)) : Math.round(clamped);
+    },
+    [min, max, allowDecimal],
+  );
+
+  const handleInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = e.target.value;
+      // 仅允许数字和（当允许小数时）一个小数点
+      const pattern = allowDecimal ? /^\d*\.?\d*$/ : /^\d*$/;
+      if (!pattern.test(raw)) return;
+
+      setDisplayValue(raw);
+      const parsed = allowDecimal ? parseFloat(raw) : parseInt(raw, 10);
+      if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) {
+        onChange(allowDecimal ? Number(parsed.toFixed(1)) : parsed);
+      }
+    },
+    [allowDecimal, min, max, onChange],
+  );
 
   const handleBlur = useCallback(() => {
-    let parsedValue = parseInt(displayValue, 10);
-
-    if (isNaN(parsedValue)) {
-      parsedValue = min; // Default to min if input is empty or invalid after blur
+    const parsed = allowDecimal ? parseFloat(displayValue) : parseInt(displayValue, 10);
+    const nextValue = Number.isNaN(parsed) ? min : clampAndRound(parsed);
+    if (nextValue !== value) {
+      onChange(nextValue);
     }
-
-    // Apply min/max constraints
-    parsedValue = Math.max(min, Math.min(max, parsedValue));
-
-    // Only call onChange if the value has actually changed, to avoid unnecessary re-renders
-    if (parsedValue !== value) {
-      onChange(parsedValue);
-    }
-    // Also, ensure the displayValue reflects the validated number after blur
-    // This is important if user typed e.g. "abc" and it defaulted to min
-    setDisplayValue(parsedValue.toString());
-  }, [displayValue, value, min, max, onChange]);
+    setDisplayValue(String(nextValue));
+  }, [allowDecimal, displayValue, min, clampAndRound, value, onChange]);
 
   const handleIncrement = useCallback(() => {
-    const newValue = Math.min(max, value + step);
-    onChange(newValue);
-    setDisplayValue(newValue.toString()); // Update internal display as well
-  }, [value, max, step, onChange]);
+    const next = clampAndRound(value + step);
+    onChange(next);
+    setDisplayValue(String(next));
+  }, [value, step, clampAndRound, onChange]);
 
   const handleDecrement = useCallback(() => {
-    const newValue = Math.max(min, value - step);
-    onChange(newValue);
-    setDisplayValue(newValue.toString()); // Update internal display as well
-  }, [value, min, step, onChange]);
+    const next = clampAndRound(value - step);
+    onChange(next);
+    setDisplayValue(String(next));
+  }, [value, step, clampAndRound, onChange]);
 
   return (
     <div className={`flex flex-col ${className}`}>
-      <label htmlFor={id} className="block text-gray-700 text-sm font-semibold mb-2">
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-600 mb-1.5">
         {label}
       </label>
-      <div className="flex items-center border border-gray-300 rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+      <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500 transition">
         <button
           type="button"
           onClick={handleDecrement}
           disabled={value <= min}
-          className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500 focus:z-10"
+          className="px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label={`Decrease ${label}`}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 12H6" />
-          </svg>
+          <Minus className="h-4 w-4" />
         </button>
-        <input
-          type="text" // Changed to text to allow freer input, then parse to int
-          inputMode="numeric" // Suggest numeric keyboard on mobile
-          pattern="[0-9]*" // Provide a pattern for browsers to suggest number input
-          id={id}
-          className="w-full text-center px-2 py-2 text-gray-800 text-lg border-x border-gray-300 focus:outline-none"
-          value={displayValue} // Bind to internal displayValue
-          onChange={handleInputChange} // Handle input text changes
-          onBlur={handleBlur} // Validate and submit on blur
-          min={min}
-          max={max}
-          required
-          aria-label={ariaLabel || label}
-        />
+        <div className="flex-1 flex items-center justify-center px-2">
+          <input
+            type="text"
+            inputMode={allowDecimal ? 'decimal' : 'numeric'}
+            id={id}
+            className="w-full text-center py-2 text-slate-800 font-semibold text-base bg-transparent focus:outline-none"
+            value={displayValue}
+            onChange={handleInputChange}
+            onBlur={handleBlur}
+            required
+            aria-label={ariaLabel || label}
+          />
+          {unit && <span className="text-xs text-slate-400 font-medium pr-1">{unit}</span>}
+        </div>
         <button
           type="button"
           onClick={handleIncrement}
           disabled={value >= max}
-          className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500 focus:z-10"
+          className="px-3 py-2.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
           aria-label={`Increase ${label}`}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
+          <Plus className="h-4 w-4" />
         </button>
       </div>
     </div>
