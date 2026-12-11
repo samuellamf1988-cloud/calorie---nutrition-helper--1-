@@ -119,7 +119,7 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
           <input
             type="text"
             id="profileName"
-            className="w-full px-4 py-3 bg-[#F8F5EE] border border-[#E2DACA] rounded-2xl focus:bg-[#FDFBF7] focus:outline-none focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 transition text-[#17342A] font-medium"
+            className="w-full px-4 py-3 bg-[#F7F8FA] border border-[#E6E8EE] rounded-2xl focus:bg-[#FDFBF7] focus:outline-none focus:border-[#E06D44] focus:ring-2 focus:ring-[#E06D44]/12 transition text-[#2D231E] font-medium"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={translations.enterProfileName}
@@ -132,14 +132,14 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
           <span className="block text-[#4B504B] text-xs font-bold uppercase tracking-wider mb-1.5">
             {translations.gender}
           </span>
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#EFEAE0] border border-[#E2DACA] rounded-2xl">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#EFEFF4] border border-[#E6E8EE] rounded-2xl">
             <button
               type="button"
               onClick={() => setGender(Gender.MALE)}
               className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
                 gender === Gender.MALE
-                  ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
-                  : 'text-[#595B55] hover:text-[#17342A]'
+                  ? 'bg-[#E06D44] text-[#F9F6EE] shadow-xs'
+                  : 'text-[#595B55] hover:text-[#2D231E]'
               }`}
             >
               {translations.male}
@@ -149,8 +149,8 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
               onClick={() => setGender(Gender.FEMALE)}
               className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
                 gender === Gender.FEMALE
-                  ? 'bg-[#17342A] text-[#F9F6EE] shadow-xs'
-                  : 'text-[#595B55] hover:text-[#17342A]'
+                  ? 'bg-[#E06D44] text-[#F9F6EE] shadow-xs'
+                  : 'text-[#595B55] hover:text-[#2D231E]'
               }`}
             >
               {translations.female}
@@ -198,7 +198,7 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
           id="activityLevel"
           value={activityLevel}
           onChange={(e) => setActivityLevel(e.target.value as ActivityLevel)}
-          className="w-full px-4 py-3 bg-[#F8F5EE] border border-[#E2DACA] rounded-2xl focus:bg-[#FDFBF7] focus:outline-none focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 text-sm font-medium text-[#17342A] transition"
+          className="w-full px-4 py-3 bg-[#F7F8FA] border border-[#E6E8EE] rounded-2xl focus:bg-[#FDFBF7] focus:outline-none focus:border-[#E06D44] focus:ring-2 focus:ring-[#E06D44]/12 text-sm font-medium text-[#2D231E] transition"
         >
           {activityOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -223,11 +223,11 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
                 onClick={() => setGoal(opt.value)}
                 className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
                   selected
-                    ? 'border-[#17342A] bg-[#E8F2EC]/65 ring-2 ring-[#17342A]/12'
-                    : 'border-[#E2DACA] bg-[#F8F5EE]/70 hover:border-[#C9BEA8]'
+                    ? 'border-[#E06D44] bg-[#FDF0EA]/65 ring-2 ring-[#17342A]/12'
+                    : 'border-[#E6E8EE] bg-[#F7F8FA]/70 hover:border-[#C9BEA8]'
                 }`}
               >
-                <p className={`font-editorial text-base font-bold ${selected ? 'text-[#17342A]' : 'text-[#2D342E]'}`}>
+                <p className={`font-editorial text-base font-bold ${selected ? 'text-[#2D231E]' : 'text-[#2D342E]'}`}>
                   {opt.label}
                 </p>
                 <p className="text-xs text-[#6E6C64] mt-1 leading-relaxed">{opt.desc}</p>
@@ -302,14 +302,14 @@ const ProfileForm: React.FC<ProfileFormProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-3.5 rounded-full border border-[#DCD3C2] text-[#4B504B] font-semibold text-sm hover:bg-[#EFEAE0] transition cursor-pointer"
+            className="flex-1 py-3.5 rounded-full border border-[#DCD3C2] text-[#4B504B] font-semibold text-sm hover:bg-[#EFEFF4] transition cursor-pointer"
           >
             {translations.cancel}
           </button>
         )}
         <button
           type="submit"
-          className="flex-1 py-3.5 rounded-full bg-[#17342A] text-[#F9F6EE] font-semibold text-sm hover:bg-[#234B3D] shadow-md shadow-[#17342A]/20 transition cursor-pointer"
+          className="flex-1 py-3.5 rounded-full bg-[#E06D44] text-[#F9F6EE] font-semibold text-sm hover:bg-[#CC5C35] shadow-md shadow-[#E06D44]/20 transition cursor-pointer"
         >
           {initialProfile ? translations.updateProfile : translations.addProfile}
         </button>

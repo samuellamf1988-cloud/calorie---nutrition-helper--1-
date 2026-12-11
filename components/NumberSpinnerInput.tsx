@@ -87,7 +87,7 @@ const NumberSpinnerInput: React.FC<NumberSpinnerInputProps> = ({
       <label htmlFor={id} className="block text-[#4B504B] text-xs font-bold uppercase tracking-wider mb-1.5">
         {label}
       </label>
-      <div className="flex items-center bg-[#F8F5EE] border border-[#E2DACA] rounded-2xl overflow-hidden focus-within:bg-[#FDFBF7] focus-within:border-[#17342A] focus-within:ring-2 focus-within:ring-[#17342A]/12 transition">
+      <div className="flex items-center bg-[#F7F8FA] border border-[#E6E8EE] rounded-2xl overflow-hidden focus-within:bg-[#FDFBF7] focus-within:border-[#E06D44] focus-within:ring-2 focus-within:ring-[#17342A]/12 transition">
         <button
           type="button"
           onClick={handleDecrement}
@@ -102,7 +102,7 @@ const NumberSpinnerInput: React.FC<NumberSpinnerInputProps> = ({
             type="text"
             inputMode={isDecimal ? 'decimal' : 'numeric'}
             id={id}
-            className="w-full text-center py-2 text-[#17342A] font-editorial font-bold text-lg bg-transparent focus:outline-none"
+            className="w-full text-center py-2 text-[#2D231E] font-editorial font-bold text-lg bg-transparent focus:outline-none"
             value={displayValue}
             onChange={handleInputChange}
             onBlur={handleBlur}

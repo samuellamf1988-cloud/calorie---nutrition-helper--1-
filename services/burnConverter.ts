@@ -65,7 +65,7 @@ export const inferTrafficLight = (
 };
 
 /**
- * 本地人设金句模板池（用于手动/快捷记账零成本生成，以及 AI 未吐出某人设时的兜底）
+ * 本地人设金句模板池：按四大高频纠结场景（奶茶甜品 / 轻食刺客 / 夜宵炸鸡 / 干净减脂餐）精准点名吐槽
  */
 export const getFallbackPersonaComments = (
   foodName: string,
@@ -75,8 +75,20 @@ export const getFallbackPersonaComments = (
 ): Record<AiPersona, string> => {
   const burn = convertCaloriesToEquivalents(calories);
   const name = foodName.trim() || (language === 'zh' ? '这顿美食' : 'this meal');
+  const lower = name.toLowerCase();
+
+  const isDrinkOrDessert = /奶茶|波波|奶盖|芝士|蛋糕|甜品|布丁|冰淇淋|拿铁|可乐|雪碧|糖水|boba|tea|cake|dessert|ice|latte|donut/.test(lower);
+  const isSaladOrLight = /沙拉|轻食|拌面|麻辣烫|凉皮|牛油果|波奇|salad|poke|bowl|noodle/.test(lower);
+  const isLateNightFried = /炸鸡|烧烤|汉堡|薯条|披萨|烤肉|火锅|fried|burger|pizza|bbq|wings|fries/.test(lower);
 
   if (language === 'en') {
+    if (isDrinkOrDessert && trafficLight !== 'green') {
+      return {
+        bestie: `Bestie, "half sugar less ice" on ${name} (${calories} kcal) fools you, not the scale—that's ${burn.riceBowls} bowls of rice!`,
+        coach: `${calories} kcal of liquid sugar & cream! Drop the straw—you owe ${burn.jogMinutes} minutes on the treadmill.`,
+        gentle: `Sweet ${name} is a little hug for your mood—sip half, save half, and keep things light later.`,
+      };
+    }
     if (trafficLight === 'red') {
       return {
         bestie: `Bestie, ${name} (${calories} kcal) is a certified calorie assassin—that's ${burn.riceBowls} bowls of rice right there!`,
@@ -98,6 +110,33 @@ export const getFallbackPersonaComments = (
     };
   }
 
+  // 1. 奶茶 / 甜品刺客场景
+  if (isDrinkOrDessert && trafficLight !== 'green') {
+    return {
+      bestie: `姐妹，点${name}选“去冰三分糖”的心理安慰骗得了自己骗不了秤！${calories} 大卡（≈${burn.riceBowls}碗米饭）下去，早上帕梅拉白跳啦！`,
+      coach: `${name} 直接干进 ${calories} 大卡糖油快乐水！现在把吸管放下还来得及，不然慢跑 ${burn.jogMinutes} 分钟还债。`,
+      gentle: `辛苦了这么久，用甜甜的${name}抱抱自己也没关系呀～喝一半留一半，快乐和轻盈我们都要。`,
+    };
+  }
+
+  // 2. 假装健康的轻食 / 沙拉 / 拌面 / 麻辣烫场景
+  if (isSaladOrLight && trafficLight !== 'green') {
+    return {
+      bestie: `别被${name}绿油油的外表骗了！${calories} 大卡里，多半刺客都藏在酱料和配菜里，妥妥背刺减脂人！`,
+      coach: `表面轻食、实际 ${calories} 大卡热量偏高！下次点外卖记得让商家酱料单放、汤底别喝。`,
+      gentle: `已经很努力在选健康外卖啦～这顿${name}把高热量的酱汁拨开一点，就是很棒的一餐。`,
+    };
+  }
+
+  // 3. 夜宵 / 炸鸡 / 烧烤 / 汉堡场景
+  if (isLateNightFried && trafficLight === 'red') {
+    return {
+      bestie: `嘴上说着要瘦，手却很诚实地拆开了${name}是吧？${calories} 大卡香是真香，明天上秤的眼泪也是真的！`,
+      coach: `高脂炸弹${name}（${calories} 大卡）已入账！明天早上多喝水、午餐主食减半，立刻跑 ${burn.jogMinutes} 分钟补救！`,
+      gentle: `深夜的快乐很治愈对不对？吃完${name}就安心睡个好觉，别带着愧疚感入睡，明天我们再慢慢调整。`,
+    };
+  }
+
   if (trafficLight === 'red') {
     return {
       bestie: `姐妹，这份${name}直接干到 ${calories} 大卡（≈${burn.riceBowls}碗米饭），妥妥的快乐热量刺客！`,
@@ -108,9 +147,9 @@ export const getFallbackPersonaComments = (
 
   if (trafficLight === 'green') {
     return {
-      bestie: `太自律了吧！${name}才 ${calories} 大卡，放心炫完全无负担，今天稳赢！`,
-      coach: `标准干净饮食！${name} 仅 ${calories} 大卡，保持这个节奏，体脂稳步下降。`,
-      gentle: `很温柔又清爽的一餐呢，${name}给身体刚刚好的能量，好好享受这一刻吧。`,
+      bestie: `哇塞这么自律？${name}才 ${calories} 大卡，照你这个吃法，今年夏天小吊带直接焊在身上好吧！`,
+      coach: `漂亮！${name} 仅 ${calories} 大卡，高蛋白低脂模范餐，保持这个节奏体脂稳稳往下掉。`,
+      gentle: `今天也有好好照顾身体呢～清爽又没负担的${name}，给你刚刚好的能量，超棒！`,
     };
   }
 
@@ -122,9 +161,57 @@ export const getFallbackPersonaComments = (
 };
 
 /**
- * 生成内置示例食物的高清插画 DataURL（用于免 Key 一键体验与海报测试）
+ * 生成内置示例食物的高清插画 DataURL（支持多款样本：黑糖奶茶 / 牛油果轻食碗 / 脆皮炸鸡）
  */
-export const createDemoFoodImageDataUrl = (): string => {
+export type DemoSampleId = 'boba' | 'salad' | 'fried';
+
+export const createDemoFoodImageDataUrl = (sampleId: DemoSampleId = 'boba'): string => {
+  if (sampleId === 'salad') {
+    const saladSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+      <defs>
+        <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#F6F7EE"/>
+          <stop offset="100%" stop-color="#E7EFE0"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="600" fill="url(#sbg)"/>
+      <circle cx="400" cy="310" r="215" fill="#FFFDF9" stroke="#E5DEC9" stroke-width="10"/>
+      <circle cx="400" cy="310" r="185" fill="#DCEBD2"/>
+      <ellipse cx="330" cy="270" rx="85" ry="62" fill="#84B86E" transform="rotate(-18 330 270)"/>
+      <ellipse cx="470" cy="260" rx="75" ry="54" fill="#6AA158" transform="rotate(20 470 260)"/>
+      <ellipse cx="360" cy="370" rx="78" ry="52" fill="#9BC983" transform="rotate(10 360 370)"/>
+      <path d="M410 315 Q490 285 520 350 Q490 420 410 390 Z" fill="#C2DC78" stroke="#5E8E3E" stroke-width="8"/>
+      <circle cx="455" cy="348" r="22" fill="#7D5432"/>
+      <rect x="275" y="290" width="125" height="65" rx="22" fill="#E8B884" stroke="#D1945A" stroke-width="4" transform="rotate(-12 335 322)"/>
+      <circle cx="385" cy="230" r="18" fill="#E65F45"/>
+      <circle cx="435" cy="238" r="16" fill="#E65F45"/>
+      <circle cx="315" cy="365" r="17" fill="#E65F45"/>
+    </svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(saladSvg)}`;
+  }
+
+  if (sampleId === 'fried') {
+    const friedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+      <defs>
+        <linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FDF1E8"/>
+          <stop offset="100%" stop-color="#F6D9C7"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="600" fill="url(#fbg)"/>
+      <ellipse cx="400" cy="485" rx="235" ry="34" fill="#D2B59D" opacity="0.4"/>
+      <path d="M220 260 L530 260 L495 470 Q490 492 465 492 L285 492 Q260 492 255 470 Z" fill="#E05D3B"/>
+      <rect x="220" y="260" width="310" height="24" rx="8" fill="#FFFDF9"/>
+      <ellipse cx="320" cy="240" rx="74" ry="56" fill="#D9822B" stroke="#B66216" stroke-width="6"/>
+      <ellipse cx="425" cy="232" rx="78" ry="58" fill="#E89A3C" stroke="#B66216" stroke-width="6"/>
+      <ellipse cx="375" cy="200" rx="68" ry="50" fill="#DFA048" stroke="#B66216" stroke-width="5"/>
+      <rect x="498" y="135" width="128" height="330" rx="18" fill="#C83E2E" stroke="#FFFDF9" stroke-width="6"/>
+      <rect x="554" y="65" width="16" height="80" rx="8" fill="#FFFDF9"/>
+      <rect x="490" y="128" width="144" height="20" rx="10" fill="#FFFDF9"/>
+    </svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(friedSvg)}`;
+  }
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
     <defs>
       <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -161,12 +248,105 @@ export const createDemoFoodImageDataUrl = (): string => {
 };
 
 /**
- * 免 API Key 体验示例数据（一次包含全部 3 种人设，零延迟秒切换）
+ * 免 API Key 体验示例数据（支持 3 张堆叠卡分别展示对应菜品的真实评级与人设金句）
  */
 export const getDemoAnalysisResult = (
   persona: AiPersona,
   language: Language,
+  sampleId: DemoSampleId = 'boba',
 ): FoodImageAnalysisResult => {
+  if (sampleId === 'salad') {
+    if (language === 'en') {
+      const personaComments: Record<AiPersona, string> = {
+        bestie: 'Look at this clean bowl! 340 kcal & 34g protein—summer crop top season is officially yours!',
+        coach: 'Textbook clean meal: 34g lean protein, healthy avocado fats, only 340 kcal. Keep stacking wins!',
+        gentle: 'Fresh greens and tender chicken—a light, nourishing bowl that treats your body kindly.',
+      };
+      return {
+        isFood: true,
+        foodName: 'Avocado Chicken Power Bowl',
+        portionDescription: '1 bowl (~360g, 150g chicken + half avocado)',
+        estimatedCalories: 340,
+        macros: { protein: 34, carbs: 22, fat: 13 },
+        healthScore: 9,
+        trafficLight: 'green',
+        roastComment: personaComments[persona],
+        personaComments,
+        rescueTip: 'Ask for dressing on the side and dip lightly—already near-perfect fat-loss fuel!',
+        persona,
+        evaluation: 'High lean protein and monounsaturated fats with low glycemic load and high satiety.',
+        advice: 'Great lunch or dinner anchor; add extra steamed broccoli if you need more volume.',
+      };
+    }
+
+    const personaCommentsZh: Record<AiPersona, string> = {
+      bestie: '哇塞这么自律？这碗才 340 大卡还带 34g 蛋白，今年夏天小吊带直接焊在身上好吧！',
+      coach: '漂亮！34g 优质蛋白搭配牛油果好脂肪，热量仅 340 大卡，标准的模范减脂餐！',
+      gentle: '今天也有好好照顾身体呢～清爽又有饱腹感的一碗轻食，给你刚刚好的能量，超棒！',
+    };
+    return {
+      isFood: true,
+      foodName: '牛油果鸡胸轻食碗',
+      portionDescription: '1碗（约 360g，含香煎鸡胸与半颗牛油果）',
+      estimatedCalories: 340,
+      macros: { protein: 34, carbs: 22, fat: 13 },
+      healthScore: 9,
+      trafficLight: 'green',
+      roastComment: personaCommentsZh[persona],
+      personaComments: personaCommentsZh,
+      rescueTip: '如果配了油醋汁或芝麻酱记得蘸着吃别全倒进去，就已经是满分减脂餐啦！',
+      persona,
+      evaluation: '高蛋白、优质单不饱和脂肪配比均衡，饱腹感强且升糖平稳，非常适合减脂期。',
+      advice: '这顿吃得很稳！如果下午容易饿，可以额外加一小把圣女果或无糖豆浆。',
+    };
+  }
+
+  if (sampleId === 'fried') {
+    if (language === 'en') {
+      const personaComments: Record<AiPersona, string> = {
+        bestie: 'Bestie, talking about dieting all day then ordering fried chicken & cola? 760 kcal tastes amazing—so will tomorrow’s scale tears!',
+        coach: '760 kcal high-fat bomb logged! Hydrate tomorrow morning, halve lunch carbs, and owe me 84 min jogging!',
+        gentle: 'Late-night comfort hits different, right? Enjoy it mindfully without guilt—we will rebalance tomorrow.',
+      };
+      return {
+        isFood: true,
+        foodName: 'Crispy Fried Chicken & Cola',
+        portionDescription: '3 fried chicken pieces + regular cola',
+        estimatedCalories: 760,
+        macros: { protein: 32, carbs: 64, fat: 42 },
+        healthScore: 2,
+        trafficLight: 'red',
+        roastComment: personaComments[persona],
+        personaComments,
+        rescueTip: 'Peel off half the crispy skin and swap the regular cola for zero-sugar to save ~260 kcal!',
+        persona,
+        evaluation: 'Deep-fried coating plus sugary soda pushes fat and refined carbs above 80% of meal calories.',
+        advice: 'Drink extra water to flush sodium and aim for high-fiber veggies + lean protein tomorrow.',
+      };
+    }
+
+    const personaCommentsZh: Record<AiPersona, string> = {
+      bestie: '嘴上说着要瘦到 90 斤，手却很诚实地拆开了炸鸡配可乐是吧？760 大卡香是真香，明天上秤的眼泪也是真的！',
+      coach: '760 大卡高脂碳水炸弹已入账！明天早上多喝水、午餐主食减半，自觉慢跑 84 分钟还债！',
+      gentle: '偶尔的快乐炸鸡很治愈对不对？吃完好好睡一觉，别带着愧疚感入睡，明天我们再清淡调整。',
+    };
+    return {
+      isFood: true,
+      foodName: '脆皮炸鸡配冰可乐',
+      portionDescription: '炸鸡块 3 块 + 中杯含糖冰可乐',
+      estimatedCalories: 760,
+      macros: { protein: 32, carbs: 64, fat: 42 },
+      healthScore: 2,
+      trafficLight: 'red',
+      roastComment: personaCommentsZh[persona],
+      personaComments: personaCommentsZh,
+      rescueTip: '把最厚的那层脆皮撕掉一半，冰可乐换成无糖零度，当场就能省下约 260 大卡！',
+      persona,
+      evaluation: '油炸面衣叠加精制糖饮料，脂肪与精制碳水双双爆表，钠含量也偏高容易水肿。',
+      advice: '今晚多喝温水促排水肿，明天早餐选黑咖啡+水煮蛋+高纤维蔬菜帮助平衡回来。',
+    };
+  }
+
   if (language === 'en') {
     const personaComments: Record<AiPersona, string> = {
       bestie: 'Bestie, this cheese boba just erased your entire Tuesday Pilates class—tasty crime scene!',
@@ -191,9 +371,9 @@ export const getDemoAnalysisResult = (
   }
 
   const personaCommentsZh: Record<AiPersona, string> = {
-    bestie: '姐妹，这杯珍珠+奶盖炫下去，你昨天咬牙跳的帕梅拉直接白干，妥妥的甜蜜热量刺客！',
-    coach: '580 大卡纯糖油炸弹，蛋白质只有 7g！喝完这杯请自觉去操场慢跑 64 分钟还债。',
-    gentle: '辛苦工作一下午，喝口甜甜的奶茶哄哄自己也没关系，慢慢小口品尝享受当下就好呀。',
+    bestie: '姐妹，去冰三分糖的心理安慰骗得了自己骗不了秤！这一口下去，今天早上的帕梅拉直接白跳！',
+    coach: '580 大卡纯糖油快乐水，蛋白质只有 7g！现在把吸管放下还来得及，不然慢跑 64 分钟还债。',
+    gentle: '辛苦工作一下午，喝口甜甜的奶茶抱抱自己也没关系呀～喝一半留一半，开心和轻盈我都要。',
   };
 
   return {

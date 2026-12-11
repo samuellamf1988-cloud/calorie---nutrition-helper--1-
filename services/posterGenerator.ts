@@ -102,19 +102,19 @@ export const generateReviewPoster = async ({
   const serifFont = '"Georgia", "Songti SC", "STSong", "Microsoft YaHei", serif';
   const sansFont = '"PingFang SC", "Microsoft YaHei", -apple-system, sans-serif';
 
-  // 1. 暖白杂志纸感画布
-  ctx.fillStyle = '#F6F3EC';
+  // 1. 奶油杏杂志纸感画布
+  ctx.fillStyle = '#FAF5EE';
   ctx.fillRect(0, 0, W, H);
 
   const topGlow = ctx.createRadialGradient(160, 100, 20, 160, 100, 500);
-  topGlow.addColorStop(0, 'rgba(167, 204, 183, 0.28)');
-  topGlow.addColorStop(1, 'rgba(246, 243, 236, 0)');
+  topGlow.addColorStop(0, 'rgba(244, 178, 151, 0.28)');
+  topGlow.addColorStop(1, 'rgba(250, 245, 238, 0)');
   ctx.fillStyle = topGlow;
   ctx.fillRect(0, 0, W, H);
 
   const rightGlow = ctx.createRadialGradient(980, 240, 20, 980, 240, 460);
-  rightGlow.addColorStop(0, 'rgba(235, 191, 148, 0.28)');
-  rightGlow.addColorStop(1, 'rgba(246, 243, 236, 0)');
+  rightGlow.addColorStop(0, 'rgba(250, 214, 178, 0.30)');
+  rightGlow.addColorStop(1, 'rgba(250, 245, 238, 0)');
   ctx.fillStyle = rightGlow;
   ctx.fillRect(0, 0, W, H);
 
@@ -124,7 +124,7 @@ export const generateReviewPoster = async ({
     month: 'short',
     day: 'numeric',
   });
-  ctx.fillStyle = '#17342A';
+  ctx.fillStyle = '#2D231E';
   ctx.font = `700 30px ${serifFont}`;
   ctx.fillText('NutriPulse', 64, 78);
 
@@ -169,8 +169,8 @@ export const generateReviewPoster = async ({
     ctx.fillRect(imgX, imgY, imgW, imgH);
   }
   const vignette = ctx.createLinearGradient(0, imgY + imgH - 140, 0, imgY + imgH);
-  vignette.addColorStop(0, 'rgba(23, 52, 42, 0)');
-  vignette.addColorStop(1, 'rgba(23, 52, 42, 0.45)');
+  vignette.addColorStop(0, 'rgba(45, 35, 30, 0)');
+  vignette.addColorStop(1, 'rgba(45, 35, 30, 0.45)');
   ctx.fillStyle = vignette;
   ctx.fillRect(imgX, imgY + imgH - 140, imgW, 140);
   ctx.restore();
@@ -217,7 +217,7 @@ export const generateReviewPoster = async ({
   ctx.restore();
   ctx.textAlign = 'left';
 
-  // 5. 深森林墨绿核心数据卡
+  // 5. 暖焦糖可可核心数据卡
   const cal = Math.round((result.estimatedCalories ?? 0) * portionMultiplier);
   const protein = Math.round(result.macros.protein * portionMultiplier);
   const carbs = Math.round(result.macros.carbs * portionMultiplier);
@@ -227,20 +227,20 @@ export const generateReviewPoster = async ({
   const cardY = 690;
   const cardH = 250;
   const forestGrad = ctx.createLinearGradient(64, cardY, W - 64, cardY + cardH);
-  forestGrad.addColorStop(0, '#163228');
-  forestGrad.addColorStop(1, '#234A3C');
+  forestGrad.addColorStop(0, '#3D2B24');
+  forestGrad.addColorStop(1, '#684537');
   ctx.fillStyle = forestGrad;
   drawRoundedRect(ctx, 64, cardY, W - 128, cardH, 34);
   ctx.fill();
 
-  ctx.fillStyle = '#F9F6EE';
+  ctx.fillStyle = '#FFFDF9';
   ctx.font = `700 38px ${serifFont}`;
   const dishTitle =
     result.foodName.length > 16 ? result.foodName.slice(0, 16) + '…' : result.foodName;
   ctx.fillText(dishTitle, 102, cardY + 68);
 
   if (result.portionDescription) {
-    ctx.fillStyle = '#AFCBBC';
+    ctx.fillStyle = '#EAD2C3';
     ctx.font = `500 20px ${sansFont}`;
     const portionText =
       portionMultiplier === 1
@@ -250,10 +250,10 @@ export const generateReviewPoster = async ({
   }
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#E9C37B';
+  ctx.fillStyle = '#FFD1A8';
   ctx.font = `700 74px ${serifFont}`;
   ctx.fillText(String(cal), W - 180, cardY + 92);
-  ctx.fillStyle = '#B8D4C4';
+  ctx.fillStyle = '#F2D5C4';
   ctx.font = `700 26px ${sansFont}`;
   ctx.fillText('kcal', W - 102, cardY + 88);
   ctx.textAlign = 'left';
@@ -305,7 +305,7 @@ export const generateReviewPoster = async ({
 
   const activeComment =
     result.personaComments?.[persona] || result.roastComment || result.evaluation;
-  ctx.fillStyle = '#17342A';
+  ctx.fillStyle = '#2D231E';
   ctx.font = `700 28px ${serifFont}`;
   drawWrappedText(
     ctx,
@@ -318,10 +318,10 @@ export const generateReviewPoster = async ({
   );
 
   // 补救建议条
-  ctx.fillStyle = '#E8F2EC';
+  ctx.fillStyle = '#FDF0EA';
   drawRoundedRect(ctx, 102, quoteY + 214, W - 204, 56, 18);
   ctx.fill();
-  ctx.fillStyle = '#1F5E47';
+  ctx.fillStyle = '#C45125';
   ctx.font = `700 20px ${sansFont}`;
   const rescuePrefix = isZh ? '补救神技：' : 'Quick Fix: ';
   drawWrappedText(
@@ -336,7 +336,7 @@ export const generateReviewPoster = async ({
 
   // 7. 底部品牌水印 + 纯本地自绘二维码（零跨域污染）
   const footerY = 1290;
-  ctx.fillStyle = '#17342A';
+  ctx.fillStyle = '#2D231E';
   ctx.font = `700 28px ${serifFont}`;
   ctx.fillText(
     isZh ? '拍一拍，测测是不是热量刺客' : 'Snap & Spot Calorie Assassins',
@@ -363,23 +363,23 @@ export const generateReviewPoster = async ({
       width: 112,
       margin: 1,
       color: {
-        dark: '#17342A',
-        light: '#FDFBF7',
+        dark: '#2D231E',
+        light: '#FFFDF9',
       },
     });
-    ctx.fillStyle = '#FDFBF7';
+    ctx.fillStyle = '#FFFDF9';
     drawRoundedRect(ctx, W - 186, footerY - 6, 122, 122, 18);
     ctx.fill();
-    ctx.strokeStyle = '#E2DACA';
+    ctx.strokeStyle = '#EFE5D8';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.drawImage(qrCanvas, W - 181, footerY - 1, 112, 112);
   } catch {
     // 极端兜底：纯文字徽章
-    ctx.fillStyle = '#17342A';
+    ctx.fillStyle = '#E06D44';
     drawRoundedRect(ctx, W - 196, footerY + 20, 132, 56, 28);
     ctx.fill();
-    ctx.fillStyle = '#E9C37B';
+    ctx.fillStyle = '#FFFDF9';
     ctx.textAlign = 'center';
     ctx.font = `700 18px ${sansFont}`;
     ctx.fillText('NUTRIPULSE', W - 130, footerY + 55);

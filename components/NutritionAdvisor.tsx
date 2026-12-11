@@ -8,13 +8,11 @@ import {
   Trash2,
   AlertCircle,
   KeyRound,
-  CheckSquare,
-  Square,
 } from 'lucide-react';
 import { MissingApiKeyError } from '../services/geminiService';
 import { getAiClient } from '../services/aiClient';
 import { renderSafeMarkdown } from '../services/markdownService';
-import LoadingSpinner from './LoadingSpinner';
+import { ElasticSwitch, RippleButton, SpotlightCard } from './MotionPrimitives';
 import { useLanguage } from '../context/LanguageContext';
 import { AdviceHistoryItem, DailySummary, Profile } from '../types';
 
@@ -103,52 +101,55 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
     <div className="space-y-6">
       <div>
         <p className="editorial-eyebrow text-[#8D897F] mb-1">PERSONAL DIETITIAN</p>
-        <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#17342A]">
+        <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#2D231E]">
           {translations.nutritionAdvisorTitle}
         </h2>
         <p className="text-sm text-[#6E6C64] mt-1">{translations.nutritionAdvisorSubtitle}</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Request Card + History */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="bento-card rounded-[30px] p-6 space-y-5">
+      <div className="flex flex-col gap-4">
+        {/* Top: Request Card + History */}
+        <div className="space-y-4">
+          <SpotlightCard staggerIndex={0} className="bento-card rounded-[30px] p-6 space-y-5">
             {/* Profile Context Summary */}
-            <div className="bento-forest rounded-2xl p-4 text-[#F9F6EE] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="bento-forest rounded-2xl p-4 text-[#FFFDF9] flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold">
                 {profile.name} · {translations.dailyTarget}{' '}
-                <strong className="font-editorial text-sm text-[#E9C37B]">
+                <strong className="font-editorial text-sm text-[#FFD1A8]">
                   {profile.dailyCalorieTarget}
                 </strong>{' '}
                 kcal
               </span>
-              <span className="text-[#BBD5C6] font-medium">
+              <span className="text-[#EAD2C3] font-medium">
                 P {profile.macroTargets.protein}g · C {profile.macroTargets.carbs}g · F{' '}
                 {profile.macroTargets.fat}g
               </span>
             </div>
 
-            {/* Context Toggle */}
-            <button
-              type="button"
+            {/* Context Toggle -> 弹性质量开关 */}
+            <div
               onClick={() => setIncludeToday((v) => !v)}
-              className={`w-full flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                 includeToday
-                  ? 'bg-[#E8F2EC]/75 border-[#C8DED0] text-[#17342A]'
-                  : 'bg-[#F8F5EE] border-[#E2DACA] text-[#6E6C64]'
+                  ? 'bg-[#FDF0EA]/80 border-[#F5D6C6] text-[#2D231E]'
+                  : 'bg-[#F7F8FA] border-[#E8EAEE] text-[#7D6E66]'
               }`}
             >
-              {includeToday ? (
-                <CheckSquare className="h-5 w-5 text-[#1F5E47] shrink-0 mt-0.5" />
-              ) : (
-                <Square className="h-5 w-5 text-[#9B968B] shrink-0 mt-0.5" />
-              )}
               <span className="text-xs font-semibold leading-relaxed">
                 {translations.includeTodayDataLabel
                   .replace('{consumed}', String(todaySummary.calories))
                   .replace('{target}', String(profile.dailyCalorieTarget))}
               </span>
-            </button>
+              <div onClick={(e) => e.stopPropagation()}>
+                <ElasticSwitch
+                  checked={includeToday}
+                  onChange={setIncludeToday}
+                  ariaLabel={translations.includeTodayDataLabel
+                    .replace('{consumed}', String(todaySummary.calories))
+                    .replace('{target}', String(profile.dailyCalorieTarget))}
+                />
+              </div>
+            </div>
 
             {/* Goal Input + Chips */}
             <div>
@@ -161,7 +162,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                 value={userGoal}
                 onChange={(e) => setUserGoal(e.target.value)}
                 placeholder={translations.goalPlaceholder}
-                className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-[#FDFBF7] focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 outline-none text-sm text-[#17342A] transition"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F7F8FA] border border-[#E6E8EE] focus:bg-[#FDFBF7] focus:border-[#E06D44] focus:ring-2 focus:ring-[#E06D44]/12 outline-none text-sm text-[#2D231E] transition"
               />
               <div className="flex flex-wrap gap-1.5 mt-2.5">
                 {translations.quickGoalChips.map((chip) => (
@@ -169,7 +170,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                     key={chip}
                     type="button"
                     onClick={() => appendChip(userGoal, chip, setUserGoal)}
-                    className="px-3 py-1 rounded-full bg-[#EFEAE0] hover:bg-[#17342A] hover:text-[#F9F6EE] text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-[#EFEFF4] hover:bg-[#CC5C35] hover:text-[#F9F6EE] text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
                   >
                     + {chip}
                   </button>
@@ -188,7 +189,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                 value={dietaryPreferences}
                 onChange={(e) => setDietaryPreferences(e.target.value)}
                 placeholder={translations.dietaryPlaceholder}
-                className="w-full px-4 py-3 rounded-2xl bg-[#F8F5EE] border border-[#E2DACA] focus:bg-[#FDFBF7] focus:border-[#17342A] focus:ring-2 focus:ring-[#17342A]/12 outline-none text-sm text-[#17342A] resize-y transition"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F7F8FA] border border-[#E6E8EE] focus:bg-[#FDFBF7] focus:border-[#E06D44] focus:ring-2 focus:ring-[#E06D44]/12 outline-none text-sm text-[#2D231E] resize-y transition"
               />
               <div className="flex flex-wrap gap-1.5 mt-2.5">
                 {translations.quickPrefChips.map((chip) => (
@@ -196,7 +197,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                     key={chip}
                     type="button"
                     onClick={() => appendChip(dietaryPreferences, chip, setDietaryPreferences)}
-                    className="px-3 py-1 rounded-full bg-[#EFEAE0] hover:bg-[#D4663A] hover:text-white text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-[#EFEFF4] hover:bg-[#D4663A] hover:text-white text-[11px] font-semibold text-[#4B504B] transition cursor-pointer"
                   >
                     + {chip}
                   </button>
@@ -204,19 +205,19 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
               </div>
             </div>
 
-            <button
+            <RippleButton
               type="button"
               onClick={handleFetchAdvice}
               disabled={isLoading}
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#17342A] text-[#F9F6EE] font-semibold text-sm hover:bg-[#234B3D] disabled:opacity-50 shadow-md shadow-[#17342A]/20 transition cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-[#E06D44] text-white font-semibold text-sm hover:bg-[#CC5C35] disabled:opacity-50 shadow-md shadow-[#E06D44]/25 cursor-pointer"
             >
-              <Sparkles className="h-4 w-4 text-[#E9B963]" />
+              <Sparkles className="h-4 w-4 text-[#FFD1A8]" />
               {isLoading ? translations.gettingAdvice : translations.getAdvice}
-            </button>
-          </div>
+            </RippleButton>
+          </SpotlightCard>
 
           {/* History Card */}
-          <div className="bento-card rounded-[28px] p-5">
+          <SpotlightCard staggerIndex={1} className="bento-card rounded-[28px] p-5">
             <div className="flex items-center gap-2 mb-3.5">
               <History className="h-4 w-4 text-[#8D897F]" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#595B55]">
@@ -230,14 +231,14 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                 {profileHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F8F5EE] border border-[#EAE3D5] hover:border-[#C9BEA8] transition"
+                    className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F7F8FA] border border-[#E8EAEE] hover:border-[#C9BEA8] transition"
                   >
                     <button
                       type="button"
                       onClick={() => setAdvice(item.content)}
                       className="text-left min-w-0 flex-1 cursor-pointer"
                     >
-                      <p className="text-xs font-bold text-[#17342A] truncate">
+                      <p className="text-xs font-bold text-[#2D231E] truncate">
                         {item.goal || translations.personalizedAdvice}
                       </p>
                       <p className="text-[11px] text-[#8D897F] mt-0.5">
@@ -256,13 +257,27 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
                 ))}
               </div>
             )}
-          </div>
+          </SpotlightCard>
         </div>
 
-        {/* Right: Editorial Advice Column */}
-        <div className="lg:col-span-7 bento-card rounded-[32px] p-6 sm:p-8 min-h-[420px]">
+        {/* Bottom: Editorial Advice Column (等高骨架落位 + 追光) */}
+        <SpotlightCard staggerIndex={2} className="bento-card rounded-[28px] p-5 min-h-[300px]">
           {isLoading ? (
-            <LoadingSpinner label={translations.gettingAdvice} />
+            <div className="space-y-4" aria-busy="true" aria-label={translations.gettingAdvice}>
+              <div className="flex items-center justify-between pb-4 border-b border-[#E8EAEE]">
+                <div className="space-y-2">
+                  <div className="h-3 w-28 rounded-md skeleton-shimmer" />
+                  <div className="h-7 w-48 rounded-xl skeleton-shimmer" />
+                </div>
+                <div className="h-8 w-20 rounded-full skeleton-shimmer" />
+              </div>
+              <div className="h-4 w-full rounded-lg skeleton-shimmer" />
+              <div className="h-4 w-11/12 rounded-lg skeleton-shimmer" />
+              <div className="h-4 w-4/5 rounded-lg skeleton-shimmer" />
+              <div className="h-24 w-full rounded-2xl skeleton-shimmer mt-2" />
+              <div className="h-4 w-full rounded-lg skeleton-shimmer" />
+              <div className="h-4 w-5/6 rounded-lg skeleton-shimmer" />
+            </div>
           ) : error ? (
             <div className="rounded-2xl bg-[#FBEAE8] border border-[#F0CFCB] p-5 space-y-3">
               <div className="flex items-start gap-2.5 text-[#9E3228]">
@@ -282,21 +297,21 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
             </div>
           ) : advice ? (
             <div>
-              <div className="flex items-center justify-between gap-2 pb-4 mb-6 border-b border-[#EAE3D5]">
+              <div className="flex items-center justify-between gap-2 pb-4 mb-6 border-b border-[#E8EAEE]">
                 <div>
                   <p className="editorial-eyebrow text-[#D4663A]">NUTRITION EDITORIAL</p>
-                  <h3 className="font-editorial text-2xl font-bold text-[#17342A] mt-0.5">
+                  <h3 className="font-editorial text-2xl font-bold text-[#2D231E] mt-0.5">
                     {translations.personalizedAdvice}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EFEAE0] hover:bg-[#E4DCCD] text-[#17342A] text-xs font-bold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EFEFF4] hover:bg-[#E5E7EE] text-[#2D231E] text-xs font-bold transition cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-[#2E6B55]" />
+                      <Check className="h-3.5 w-3.5 text-[#E06D44]" />
                       {translations.copied}
                     </>
                   ) : (
@@ -314,10 +329,10 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
             </div>
           ) : (
             <div className="h-full min-h-[340px] flex flex-col items-center justify-center text-center px-6">
-              <div className="h-16 w-16 rounded-2xl bg-[#EFEAE0] text-[#17342A] flex items-center justify-center mb-4">
+              <div className="h-16 w-16 rounded-2xl bg-[#EFEFF4] text-[#2D231E] flex items-center justify-center mb-4">
                 <Sparkles className="h-7 w-7 text-[#D4663A]" />
               </div>
-              <p className="font-editorial text-2xl font-bold text-[#17342A]">
+              <p className="font-editorial text-2xl font-bold text-[#2D231E]">
                 {translations.nutritionAdvisorTitle}
               </p>
               <p className="text-xs text-[#7A776E] mt-2 max-w-sm leading-relaxed">
@@ -325,7 +340,7 @@ const NutritionAdvisor: React.FC<NutritionAdvisorProps> = ({
               </p>
             </div>
           )}
-        </div>
+        </SpotlightCard>
       </div>
     </div>
   );

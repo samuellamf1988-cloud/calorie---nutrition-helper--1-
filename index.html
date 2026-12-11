@@ -1,12 +1,23 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" translate="no" class="notranslate">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="拍一拍，测测是不是热量刺客 · 个人热量与 AI 营养手账" />
-  <title>NutriPulse · 热量刺客探测器与营养手账</title>
+  <meta name="google" content="notranslate" />
+  <meta name="description" content="NutriPulse · Snap & Spot Calorie Assassins · Personal Calorie & AI Nutrition Tracker" />
+  <title>NutriPulse · Snap &amp; Spot Calorie Assassins</title>
+  <script>
+    try {
+      var l = localStorage.getItem('nutripulse_language');
+      if (l === 'en') {
+        document.documentElement.lang = 'en';
+      } else {
+        document.documentElement.lang = 'zh-CN';
+      }
+    } catch (e) {}
+  </script>
 </head>
-<body class="bg-[#F6F3EC] text-[#1D241F] antialiased selection:bg-[#D5E6DC] selection:text-[#143026]">
+<body class="bg-white text-[#18181B] antialiased selection:bg-[#FFE4D6] selection:text-[#2D231E]">
   <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

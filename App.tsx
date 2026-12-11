@@ -1,10 +1,16 @@
 // App.tsx
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import CalorieResultDisplay from './components/CalorieResultDisplay';
 import NutritionAdvisor from './components/NutritionAdvisor';
 import FoodImageAnalyzer from './components/FoodImageAnalyzer';
 import ProfileManager from './components/ProfileManager';
 import SettingsModal from './components/SettingsModal';
+import {
+  LiquidPillGroup,
+  MorphMenuIcon,
+  RippleButton,
+} from './components/MotionPrimitives';
 import {
   ActivityLevel,
   AdviceHistoryItem,
@@ -84,6 +90,7 @@ function AppContent() {
     loadProfiles().length > 0 ? 'dashboard' : 'food',
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [apiKeyVersion, setApiKeyVersion] = useState(0);
 
   const apiKeyStatus = useMemo(() => {
@@ -213,122 +220,91 @@ function AppContent() {
       : translations.apiNotConfigured;
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-hidden">
-      {/* Editorial Top Header (390px safe & EN nowrap safe) */}
-      <header className="sticky top-0 z-30 bg-[#F6F3EC]/85 backdrop-blur-xl border-b border-[#E8E1D3]/80">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-[68px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-3">
-          {/* Brand Mark */}
-          <button
-            type="button"
-            onClick={() => setActiveTab(isGuest ? 'food' : 'dashboard')}
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer min-w-0 shrink group"
-          >
-            <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-2xl bg-[#17342A] text-[#E9F3EC] flex items-center justify-center shadow-sm shadow-[#17342A]/20 shrink-0 group-hover:scale-105 transition">
-              <Leaf className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div className="text-left min-w-0">
-              <span className="block font-editorial text-base sm:text-lg font-bold text-[#17342A] leading-none tracking-tight truncate">
-                {translations.appName}
-              </span>
-              <span className="hidden lg:block text-[11px] text-[#7A776E] font-medium mt-1 truncate">
-                {translations.appTagline}
-              </span>
-            </div>
-          </button>
+    <div className="relative min-h-screen w-full flex flex-col items-center sm:py-6 sm:px-4 overflow-x-hidden bg-white">
+      {/* 极简纯净白色外围微光 (参考图风格：极淡暖杏微光烘托纯白 App 画面) */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[420px] w-[520px] rounded-full bg-[#FFEEDB]/50 blur-[110px]" />
+      </div>
 
-          {/* Desktop Floating Pill Navigation */}
-          <nav className="hidden md:flex items-center gap-1 bg-[#EDE8DC]/85 border border-[#E2DACA] p-1 rounded-full shrink-0">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 lg:px-4 py-2 rounded-full text-xs lg:text-sm font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
-                    isActive
-                      ? 'bg-[#17342A] text-[#F9F6EE] shadow-sm'
-                      : 'text-[#595B55] hover:text-[#17342A]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 lg:h-4 lg:w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+      {/* 手机 App 竖屏画布：极净 Apple 浅灰白背景 (#F7F8FA) + 纯白玻璃卡片 */}
+      <div className="w-full max-w-[430px] min-h-screen sm:min-h-[840px] sm:rounded-[44px] iphone-shell bg-[#F7F8FA] flex flex-col relative">
+        {/* iOS 风格极简纯白毛玻璃顶栏 */}
+        <header className="sticky top-0 z-30 bg-white/88 backdrop-blur-2xl border-b border-[#ECEEF2] sm:rounded-t-[44px]">
+          <div className="px-4 h-[60px] flex items-center justify-between gap-2">
+            {/* Brand Mark */}
+            <button
+              type="button"
+              onClick={() => setActiveTab(isGuest ? 'food' : 'dashboard')}
+              className="flex items-center gap-2.5 cursor-pointer min-w-0 shrink group"
+            >
+              <div className="h-9 w-9 rounded-[12px] bg-gradient-to-br from-[#EE825A] to-[#D95B34] text-white flex items-center justify-center shadow-sm shadow-[#E06D44]/30 shrink-0 group-hover:scale-105 transition">
+                <Leaf className="h-4 w-4" />
+              </div>
+              <div className="text-left min-w-0">
+                <span className="block font-editorial text-[16px] font-bold text-[#2D231E] leading-none tracking-tight truncate">
+                  {translations.appName}
+                </span>
+                <span className="block text-[10px] text-[#7D6E66] font-medium mt-0.5 truncate">
+                  {isGuest ? translations.guestModeBadge : savedActiveProfile?.name || translations.appTagline}
+                </span>
+              </div>
+            </button>
 
-          {/* Right Utility Controls (compact on 390px so gear icon never clips) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {profiles.length > 1 && (
-              <select
-                value={activeProfileId || ''}
-                onChange={(e) => setActiveProfileId(e.target.value)}
-                aria-label={translations.navProfiles}
-                className="hidden sm:block max-w-[116px] truncate px-3 py-2 rounded-full bg-[#FDFBF7] text-[#17342A] text-xs font-semibold border border-[#E2DACA] hover:border-[#C9BEA8] outline-none cursor-pointer transition"
+            {/* Right Compact Apple Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(true)}
+                aria-label={apiButtonLabel}
+                title={apiButtonLabel}
+                className={`inline-flex items-center justify-center p-2 rounded-full border transition cursor-pointer spring-press ${
+                  apiKeyStatus.source !== 'none'
+                    ? 'bg-white/75 text-[#E06D44] border-white/90'
+                    : 'bg-[#FBF0E6]/90 text-[#C45125] border-[#F5D6C6]'
+                }`}
               >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            )}
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              aria-label={apiButtonLabel}
-              title={apiButtonLabel}
-              className={`inline-flex items-center justify-center gap-1.5 p-2 sm:px-3.5 sm:py-2 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition cursor-pointer ${
-                apiKeyStatus.source !== 'none'
-                  ? 'bg-[#E8F2EC] text-[#1D5441] border-[#CBE0D4] hover:bg-[#DCECE2]'
-                  : 'bg-[#FBF0E6] text-[#B4532A] border-[#EED5C1] hover:bg-[#F7E5D5]'
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">{apiButtonLabel}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
+                className="px-2.5 py-1.5 rounded-full bg-white/75 border border-white/90 text-[#2D231E] text-[11px] font-bold whitespace-nowrap shrink-0 transition cursor-pointer spring-press"
+                aria-label={language === 'zh' ? 'Switch to English' : '切换到简体中文'}
+              >
+                {translations.languageSwitch}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-              className="px-2.5 sm:px-3.5 py-2 rounded-full bg-[#FDFBF7] border border-[#E2DACA] hover:border-[#C9BEA8] text-[#17342A] text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer"
-              aria-label={language === 'zh' ? 'Switch to English' : '切换到简体中文'}
-            >
-              {translations.languageSwitch}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="p-2 sm:p-2.5 rounded-full bg-[#FDFBF7] border border-[#E2DACA] text-[#595B55] hover:text-[#17342A] hover:border-[#C9BEA8] shrink-0 transition cursor-pointer"
-              aria-label={translations.settingsTitle}
-            >
-              <Settings className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen((v) => !v)}
+                className="p-2 rounded-full bg-white/75 border border-white/90 text-[#2D231E] shrink-0 transition cursor-pointer spring-press"
+                aria-label={isMobileDrawerOpen ? translations.close : translations.settingsTitle}
+                aria-expanded={isMobileDrawerOpen}
+              >
+                <MorphMenuIcon isOpen={isMobileDrawerOpen} className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content Workspace */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-7 pb-28 md:pb-12 space-y-5">
+        {/* Main Content Workspace (手机 App 单列流，底部留足悬浮 Tab Bar 空间) */}
+        <main className="flex-1 w-full px-4 py-4 pb-24 space-y-4">
         {/* Soft Guest Mode Prompt on Dashboard / Advisor */}
         {isGuest && (activeTab === 'dashboard' || activeTab === 'advisor') && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#E8F2EC] border border-[#CBE0D4] text-[#17342A] text-xs animate-editorial-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#FDF0EA] border border-[#F5D6C6] text-[#2D231E] text-xs animate-editorial-in">
             <div className="flex items-center gap-2">
-              <Leaf className="h-4 w-4 text-[#2E6B55] shrink-0" />
+              <Leaf className="h-4 w-4 text-[#E06D44] shrink-0" />
               <span className="font-semibold">{translations.guestModeBadge}</span>
             </div>
-            <button
+            <RippleButton
               type="button"
               onClick={() => setActiveTab('profiles')}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#17342A] text-[#F9F6EE] font-semibold hover:bg-[#234B3D] transition cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E06D44] text-[#F9F6EE] font-semibold hover:bg-[#CC5C35] transition cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
             >
               {translations.guestProfilePromptBtn}
               <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            </RippleButton>
           </div>
         )}
 
@@ -342,6 +318,7 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
+              translate="no"
               className="px-4 py-1.5 rounded-full bg-[#D4663A] text-white font-semibold hover:bg-[#BC552C] transition cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
             >
               {translations.openApiSettings}
@@ -399,39 +376,109 @@ function AppContent() {
         </div>
       </main>
 
-      {/* Subtle Editorial Footer */}
-      <footer className="hidden md:block border-t border-[#E8E1D3]/70 py-5 text-center text-xs text-[#8C887E]">
-        <a
-          href="https://ai.google.dev/gemini-api/docs/billing"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 hover:text-[#17342A] transition"
-        >
-          {translations.apiBillingLink}
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      </footer>
+      {/* Apple Liquid Glass 底部悬浮 Tab Bar (Portal 到 body 彻底不受父容器 backdrop-filter 影响，始终稳稳吸底) */}
+      {createPortal(
+        <nav className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[404px] z-40">
+          <LiquidPillGroup
+            items={navItems}
+            activeId={activeTab}
+            onChange={setActiveTab}
+            verticalMobile
+            containerClassName="bg-white/92 backdrop-blur-2xl border border-[#E6E8EE] rounded-[28px] px-1.5 py-1.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.14),0_2px_3px_rgba(255,255,255,1)_inset] justify-around w-full"
+            indicatorClassName="bg-gradient-to-br from-[#EE825A] to-[#D95B34] shadow-md shadow-[#E06D44]/30"
+            buttonClassName="flex-1 px-1 py-1.5 text-[11px]"
+            activeTextClassName="text-white"
+            inactiveTextClassName="text-[#6D5F57]"
+          />
+        </nav>,
+        document.body,
+      )}
+      </div>
 
-      {/* Mobile Floating Dock Navigation */}
-      <nav className="md:hidden fixed bottom-3 inset-x-3 z-30 bg-[#17342A]/95 backdrop-blur-lg border border-white/10 rounded-full px-2 py-1.5 shadow-xl shadow-[#17342A]/25 flex items-center justify-around">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
-                isActive ? 'bg-[#F6F3EC] text-[#17342A]' : 'text-[#BDD0C5]'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Quick Menu Bottom Sheet Drawer (全端统一支持汉堡变叉抽屉，安全高度永不截断) */}
+      {isMobileDrawerOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[#2D231E]/45 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsMobileDrawerOpen(false);
+            }}
+          >
+            <div className="w-full max-w-[430px] max-h-[85vh] overflow-y-auto bg-[#FFFDF9]/96 backdrop-blur-2xl border-t border-white rounded-t-[30px] p-5 pb-8 shadow-2xl animate-bottom-sheet space-y-3">
+              <div className="w-10 h-1 rounded-full bg-[#DFD2C3] mx-auto mb-2" />
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <p className="editorial-eyebrow text-[#E06D44]">QUICK MENU</p>
+                  <h3 className="font-editorial text-lg font-bold text-[#2D231E]">
+                    {translations.settingsTitle}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  className="p-2 rounded-full bg-[#F5ECE2] text-[#2D231E] cursor-pointer spring-press"
+                  aria-label={translations.close}
+                >
+                  <MorphMenuIcon isOpen={true} className="w-4 h-4" />
+                </button>
+              </div>
+
+              {profiles.length > 1 && (
+                <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E8EAEE] flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#6D5F57]">{translations.navProfiles}</span>
+                  <select
+                    value={activeProfileId || ''}
+                    onChange={(e) => setActiveProfileId(e.target.value)}
+                    className="px-3 py-1.5 rounded-full bg-white border border-[#E6E8EE] text-xs font-bold text-[#2D231E]"
+                  >
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <RippleButton
+                type="button"
+                onClick={() => {
+                  setIsMobileDrawerOpen(false);
+                  setIsSettingsOpen(true);
+                }}
+                className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E8EAEE] text-sm font-semibold text-[#2D231E]"
+                rippleColor="rgba(224, 109, 68, 0.2)"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <KeyRound className="h-4 w-4 text-[#E06D44]" />
+                  {apiButtonLabel}
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#8D897F]" />
+              </RippleButton>
+
+              <RippleButton
+                type="button"
+                onClick={() => {
+                  setLanguage(language === 'zh' ? 'en' : 'zh');
+                  setIsMobileDrawerOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E8EAEE] text-sm font-semibold text-[#2D231E]"
+                rippleColor="rgba(224, 109, 68, 0.2)"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Settings className="h-4 w-4 text-[#E06D44]" />
+                  {language === 'zh' ? 'Switch to English' : '切换为简体中文'}
+                </span>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EFE5D8]">
+                  {translations.languageSwitch}
+                </span>
+              </RippleButton>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Settings & Backup Modal */}
       <SettingsModal

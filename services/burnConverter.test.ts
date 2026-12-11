@@ -35,9 +35,24 @@ describe('burnConverter', () => {
     expect(zh.gentle.length).toBeGreaterThan(5);
   });
 
-  it('returns all 3 persona comments in demo result for instant switching', () => {
-    const demo = getDemoAnalysisResult('bestie', 'zh');
-    expect(demo.personaComments.bestie).not.toBe(demo.personaComments.coach);
-    expect(demo.personaComments.gentle).toBeTruthy();
+  it('returns all 3 persona comments in demo result and supports multiple sample foods', () => {
+    const boba = getDemoAnalysisResult('bestie', 'zh', 'boba');
+    expect(boba.personaComments.bestie).not.toBe(boba.personaComments.coach);
+    expect(boba.trafficLight).toBe('red');
+
+    const salad = getDemoAnalysisResult('coach', 'zh', 'salad');
+    expect(salad.trafficLight).toBe('green');
+    expect(salad.estimatedCalories).toBe(340);
+
+    const fried = getDemoAnalysisResult('gentle', 'zh', 'fried');
+    expect(fried.trafficLight).toBe('red');
+    expect(fried.estimatedCalories).toBe(760);
+  });
+
+  it('matches scene-specific comments for boba and salad keywords', () => {
+    const tea = getFallbackPersonaComments('三分糖珍珠奶茶', 420, 'yellow', 'zh');
+    expect(tea.bestie).toContain('三分糖');
+    const salad = getFallbackPersonaComments('凯撒鸡肉轻食沙拉', 480, 'yellow', 'zh');
+    expect(salad.bestie).toContain('酱料');
   });
 });

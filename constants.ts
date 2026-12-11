@@ -28,9 +28,9 @@ export const GOAL_MACRO_RATIOS: Record<
 };
 
 export const AVAILABLE_GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (推荐 · 快速多模态)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (深度分析)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (兼容备选)' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash · Fast Multimodal' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro · Deep Reasoning' },
+  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash · Legacy Fallback' },
 ] as const;
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -53,6 +53,36 @@ export interface QuickFoodPreset {
 
 // 常见食物快捷预设，方便无 API Key 或快速记录使用
 export const QUICK_FOOD_PRESETS: QuickFoodPreset[] = [
+  {
+    id: 'boba-half-sugar',
+    nameZh: '三分糖珍珠奶茶',
+    nameEn: 'Half-Sugar Boba Tea',
+    portionZh: '中杯 (500ml)',
+    portionEn: 'Medium (500ml)',
+    calories: 420,
+    macros: { protein: 5, carbs: 64, fat: 15 },
+    defaultMeal: MealType.SNACK,
+  },
+  {
+    id: 'caesar-salad',
+    nameZh: '凯撒鸡肉轻食沙拉',
+    nameEn: 'Caesar Chicken Salad',
+    portionZh: '含全份沙拉酱',
+    portionEn: 'With full dressing',
+    calories: 480,
+    macros: { protein: 28, carbs: 24, fat: 30 },
+    defaultMeal: MealType.LUNCH,
+  },
+  {
+    id: 'fried-chicken-set',
+    nameZh: '脆皮炸鸡配冰可乐',
+    nameEn: 'Crispy Fried Chicken & Cola',
+    portionZh: '3块 + 中杯可乐',
+    portionEn: '3 pcs + med cola',
+    calories: 760,
+    macros: { protein: 32, carbs: 64, fat: 42 },
+    defaultMeal: MealType.DINNER,
+  },
   {
     id: 'boiled-eggs',
     nameZh: '水煮鸡蛋 (2个)',
