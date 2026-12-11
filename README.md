@@ -1,5 +1,7 @@
 # NutriPulse · 热量刺客探测器与个人营养手账 (v2.0)
 
+> **在线预览（GitHub Pages）**：[https://samuellamf1988-cloud.github.io/calorie---nutrition-helper--1-/](https://samuellamf1988-cloud.github.io/calorie---nutrition-helper--1-/)
+
 一款以 **Apple 极简纯白液态玻璃（Liquid Glass）** 与 **430px Mobile-First 手机 App 竖屏体验** 打造的个人热量、宏量营养素与 AI 拍餐趣味助手。基于 **Vite + React 19 + TypeScript + Tailwind CSS v4 + Google Gemini API** 构建，支持免 API Key 离线体验与纯前端静态部署。
 
 > **免责声明**：本应用中的 BMR/TDEE 公式计算及 AI 拍照识别热量均为生活化估算参考，受食材分量、烹饪用油与个体代谢差异影响，不构成任何医疗或临床营养建议。
